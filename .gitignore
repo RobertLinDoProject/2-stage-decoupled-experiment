@@ -63,7 +63,7 @@ data/Topology資料/*.pptx
 .DS_Store
 Thumbs.db
 
-# Public code scope: original End-to-End experiment and Reviewer 1 Q1.
+# Public code scope: paper experiments and reproducibility materials.
 !.gitignore
 /.codex*/
 /.pptx_build/
@@ -85,6 +85,6 @@ Thumbs.db
 !/experiments/exp_a/c4_rule_based_architecture_isolation/run_c4_v9_decoupling_effects.py
 /*.md
 !/README.md
-!/Reviewer1_第一題_RouteA_B1_B2_B3_完整實驗報告.md
+!/EXPERIMENTAL_RESULTS.md
 /*.png
 /*.txt

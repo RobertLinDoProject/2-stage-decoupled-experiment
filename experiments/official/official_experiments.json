@@ -1,6 +1,6 @@
 {
   "schema_version": "official_experiment_registry_v1",
-  "scope": "End-to-End main experiment and Fault Attribution for the paper and Reviewer 1 Question 1.",
+  "scope": "Formal end-to-end evacuation evaluation and fault-source attribution in the two-stage study.",
   "policy": {
     "canonical_results_are_immutable": true,
     "new_runs_must_use_new_output_paths": true,
@@ -44,7 +44,7 @@
   ],
   "experiment_lines": {
     "end_to_end_main": {
-      "title": "原始 2-stage End-to-End 主實驗",
+      "title": "Two-stage end-to-end evacuation evaluation",
       "canonical_run_id": "decoupled-2-stage-20260807T174811035498Z-d772caee",
       "profile_id": "decoupled_2_stage_rule_source_comparison_v1",
       "expected": {
@@ -151,7 +151,7 @@
       ]
     },
     "fault_attribution": {
-      "title": "Fault Attribution 正式實驗",
+      "title": "Controlled fault-source attribution experiment",
       "source_run_id": "decoupled-2-stage-20260807T174811035498Z-d772caee",
       "canonical_job_id": "fault-2fc1fea3ba12",
       "current_revision": "20260930T000538-84579bb2",

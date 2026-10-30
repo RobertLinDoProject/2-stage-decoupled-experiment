@@ -491,7 +491,7 @@ def render_report(summary: dict[str, Any]) -> str:
         f"- 原始 random.Random kernel 的 K=1,000 safe-count replay：{audit['frozen_source_replay_check']['matched_cases']}/{audit['frozen_source_replay_check']['checked_cases']} 筆與 frozen artifact 相符。",
         "- K>1,000 使用 vectorized Bernoulli-equivalent implementation；它保留相同 marginal residual pools、同一 joint pass event 與同一 p_safe estimand，但不宣稱與舊 RNG stream byte-for-byte 相同。",
         "- 由於 common bridge 先排除了 observed-count 不完整的 Original M6 candidates，Stage-II 在這批資料沒有足夠變異；這個收斂測試不能單獨證明 decision-gate discrimination。",
-        "- 若結果顯示 K 增加後 AUROC/AUPRC 差距趨近零，正確解讀是 v8 的 Route-A 優勢主要是 finite-Monte-Carlo variance，而非 Two-Stage 在同一安全事件上的期望值優勢；這比把抽樣誤差誤稱為架構優勢更符合 reviewer 要求。",
+        "- If the AUROC/AUPRC gap approaches zero as K increases, the finite-sample difference is better explained by Monte Carlo variance than by an expected-value advantage on the same safety event.",
         "",
         "## 輸出檔案",
         "",

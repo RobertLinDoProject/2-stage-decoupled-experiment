@@ -1,6 +1,6 @@
 # Paper Experiment Reproduction Index
 
-This directory follows the research questions and experiment purposes in the paper. Readers can locate the implementation by experiment topic; directory names do not use reviewer question numbers or internal route labels.
+This directory follows the study's research questions and experiment sequence. Readers can locate implementations by scientific purpose, from end-to-end evaluation through safety comparison and failure analysis.
 
 ## Experiment entry points
 

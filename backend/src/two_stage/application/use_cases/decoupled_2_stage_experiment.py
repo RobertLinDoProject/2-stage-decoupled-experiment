@@ -3985,7 +3985,7 @@ class Decoupled2StageExperimentUseCase:
                 "M4 formal scenarios are sampled from candidates that pass M6 decision feasibility; rejected candidates are generation diagnostics, not formal trials.",
                 "Stage II ideal baseline is conditioned on topology, capacity, and M6-feasible scenarios; it does not represent arbitrary population distributions.",
                 "All accepted ideal scenarios pass M4 decision feasibility preflight before M5; ideal M7 failures block formal M8/M9 publication.",
-                "Results are experiment outputs for reviewer-facing analysis, not final paper conclusions by themselves.",
+                "Results are experiment outputs and do not by themselves establish final paper conclusions.",
             ],
         }
         self._write_json(stage / "delivery_manifest.json", {

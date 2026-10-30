@@ -122,7 +122,7 @@ export default function FaultAttributionPage() {
                 <ScienceIcon color="primary" />
                 <Box>
                   <Typography variant="h4" component="h1">故障歸因實驗</Typography>
-                  <Typography color="text.secondary">Reviewer 第 1 題的受控故障來源診斷、正式評估與修稿證據。</Typography>
+                  <Typography color="text.secondary">Controlled fault-source diagnosis, formal evaluation, and stagewise evidence.</Typography>
                 </Box>
               </Stack>
               <Button component="a" href="/" startIcon={<ArrowBackIcon />} variant="outlined">返回 Decoupled 2-Stage Experiment</Button>

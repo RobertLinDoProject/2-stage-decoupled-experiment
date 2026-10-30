@@ -515,9 +515,9 @@ C4-v9 由 C4-v8 直接迭代。Route A 的 13,439 筆 Baseline vs Two-Stage safe
 | 原系統能力敘述 | 容易被解讀成原生診斷器 | 明確限定為 paired/offline evaluation capability |
 | 主要優勢 | 分類結果較高 | E2E final outcome 看不到的機制資訊 |
 
-## Reviewer #1 對應
+## Research questions addressed
 
-Route A 回覆 representative uncertainty-propagation / safety-validation comparison。Route B 回覆 controlled experiment containing perception-only, decision-only, and combined failures；known labels 由受控注入位置建立，並僅用於實驗效果與次要歸因結果的評估。
+The safety comparison evaluates representative uncertainty propagation and safety validation. The controlled analysis includes perception-only, decision-only, and combined failures; known labels arise from the intervention design and are used only for effect analysis and secondary attribution evaluation.
 
 本版不主張原系統會在線輸出 P／D／PD，而主張 Two-Stage 的配對、分階段實驗介面能揭露 perception-induced reliability degradation、decision-fault effect 與多故障 interaction。
 

@@ -172,7 +172,7 @@ export default function FaultAttributionPanel({ runId, topologyIds, modelIds }: 
     try {
       const value = await api<EvidenceAudit>(`/decoupled-2-stage-experiment/runs/${encodeURIComponent(runId)}/fault-attribution/jobs/${encodeURIComponent(job.job_id)}/evidence-audit`);
       setAudit(value);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "無法完成修稿證據稽核"); } finally { setBusy(false); }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not complete the evidence audit"); } finally { setBusy(false); }
   }
   async function runFormalEvaluation(): Promise<void> {
     if (!job || job.status !== "SUCCEEDED") return;
@@ -194,7 +194,7 @@ export default function FaultAttributionPanel({ runId, topologyIds, modelIds }: 
     <Box className="section">
       <Stack spacing={1.5}>
         <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ md: "center" }} spacing={1}>
-          <Box><Typography variant="h6">故障歸因實驗（Fault Attribution Experiment）</Typography><Typography variant="body2" color="text.secondary">Reviewer 第 1 題：固定既有 Run，執行盲於標籤的故障來源診斷。僅使用人工規則與 rule-based。</Typography></Box>
+          <Box><Typography variant="h6">故障歸因實驗（Fault Attribution Experiment）</Typography><Typography variant="body2" color="text.secondary">Use a completed run for label-blind fault-source diagnosis with fixed human rules.</Typography></Box>
           <ScienceIcon color="primary" />
         </Stack>
         {!capability?.available && <Alert severity="warning">目前 Run 不具備故障歸因所需的 M3／M4／M5／M7 資料。{capability?.message ?? ""}</Alert>}
@@ -210,7 +210,7 @@ export default function FaultAttributionPanel({ runId, topologyIds, modelIds }: 
           {preflight && <Alert severity="success">預檢通過：候選 {String(preflight.candidate_case_count)} 筆，預估衍生案例 {String(preflight.estimated_case_count)} 筆。</Alert>}
           {job && <Box><Typography variant="body2">工作狀態：{jobStatusLabel(job.status)} · {job.completed_case_count ?? 0}/{job.total_case_count ?? "?"}{job.execution_mode ? ` · ${job.execution_mode} · ${job.parallel_workers ?? "?"} workers` : ""}{job.message ? ` · ${job.message}` : ""}</Typography><LinearProgress variant="determinate" value={progress} /></Box>}
           {summary && <>
-            <Alert severity="info">完整結果：候選 {summary.candidate_case_count}、案例 {summary.case_count}、不適用 {summary.not_applicable_count}、注入後仍通過 {summary.not_failure_count}。有效注入與感知變化的分開計數請以「修稿證據稽核」為準。</Alert>
+            <Alert severity="info">完整結果：候選 {summary.candidate_case_count}、案例 {summary.case_count}、不適用 {summary.not_applicable_count}、注入後仍通過 {summary.not_failure_count}。See the evidence audit for separate counts of effective injections and perception changes.</Alert>
             <Table size="small"><TableHead><TableRow><TableCell>已知來源</TableCell><TableCell>NO_FAILURE</TableCell><TableCell>P</TableCell><TableCell>D</TableCell><TableCell>PD</TableCell><TableCell>UNRESOLVED</TableCell></TableRow></TableHead><TableBody>{Object.entries(summary.confusion_matrix).map(([label, values]) => <TableRow key={label}><TableCell>{label}</TableCell>{["NO_FAILURE", "P", "D", "PD", "UNRESOLVED"].map((diagnosis) => <TableCell key={diagnosis}>{values[diagnosis] ?? 0}</TableCell>)}</TableRow>)}</TableBody></Table>
             <Typography variant="body2">診斷正確率 bootstrap：{summary.bootstrap?.status === "available" ? `${((summary.bootstrap.point ?? 0) * 100).toFixed(1)}%（95% CI ${(summary.bootstrap.lower! * 100).toFixed(1)}–${(summary.bootstrap.upper! * 100).toFixed(1)}%）` : `unavailable：${summary.bootstrap?.reason ?? "資料不足"}`}</Typography>
             <Typography variant="subtitle2">個案診斷證據（前 12 筆）</Typography>
@@ -239,7 +239,7 @@ export default function FaultAttributionPanel({ runId, topologyIds, modelIds }: 
             </Box>
             <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1, p: 1.5, mt: 1 }}>
               <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ md: "center" }} spacing={1}>
-                <Box><Typography variant="subtitle1">修稿證據稽核</Typography><Typography variant="caption" color="text.secondary">把「已有診斷證據」與「仍需補驗證」分開，供 Reviewer 第 1 題回覆使用。</Typography></Box>
+                <Box><Typography variant="subtitle1">Evidence audit</Typography><Typography variant="caption" color="text.secondary">Inspect available diagnostic evidence and remaining validation requirements.</Typography></Box>
                 <Button size="small" variant="outlined" onClick={() => void runEvidenceAudit()} disabled={busy}>執行證據稽核</Button>
               </Stack>
               {audit && <Stack spacing={1} sx={{ mt: 1 }}>

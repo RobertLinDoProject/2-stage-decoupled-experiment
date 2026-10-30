@@ -1,29 +1,25 @@
-# 正式實驗：End-to-End 與 Fault Attribution
+# Formal End-to-End and Fault Attribution Experiments
 
-此目錄記錄論文的原始 End-to-End 主實驗及以其成功 run 為來源的 Fault Attribution。凍結 request、canonical ID 與必要路徑以 [official_experiments.json](official_experiments.json) 為準。
+This directory records the formal end-to-end experiment and the Fault Attribution job derived from a successful source run. The [registry](official_experiments.json) is authoritative for the frozen requests, canonical identifiers, required paths, and expected outcomes. The [paper experiment index](../paper_reproduction/README.md) also covers the uncertainty-propagation baseline and stagewise failure analyses.
 
-Reviewer 1 第一題的 Monte Carlo Baseline Comparison 與分階段故障效果分析，請從 [論文實驗入口](../paper_reproduction/README.md) 查找。
-
-## 啟動 API
-
-E2E 與 Fault Attribution 都由既有非同步 API 執行：
+## Start the API
 
 ```powershell
 docker compose up -d --build
 Invoke-RestMethod http://localhost:18000/api/v1/health
 ```
 
-容器把 `data/` 掛載成唯讀輸入，把結果寫到 `storage/`。每次新執行都會建立新的 run/job，不能覆寫下列 canonical 證據：
+Docker mounts `data/` as read-only input and writes results to `storage/`. A new run or job receives a new identifier and must not overwrite these canonical artifacts:
 
-- E2E run：`decoupled-2-stage-20260807T174811035498Z-d772caee`
-- Fault Attribution job：`fault-2fc1fea3ba12`
-- Fault formal revision：`20260930T000538-84579bb2`
+- End-to-end run: `decoupled-2-stage-20260807T174811035498Z-d772caee`
+- Reference Fault Attribution job: `fault-2fc1fea3ba12`
+- Reference formal-evaluation revision: `20260930T000538-84579bb2`
 
-## 1. 原始 End-to-End 主實驗
+## End-to-end evaluation
 
-Canonical run 的矩陣為 3 個拓樸、5 個感知模型、3 個密度層級、2 個規則來源、`rule_based/gai` 兩種介面，每個條件 300 trials、每個密度 300 scenarios。M7 有 108,000 列驗證結果。
+The canonical design covers three topologies, five perception models, three density regimes, two rule sources, and `rule_based` and `gai` decision interfaces. Each condition uses 300 trials, and each regime uses 300 scenarios. M7 contains 108,000 independent-validation rows.
 
-先從 registry 讀取凍結 request 做唯讀 preflight：
+Read the frozen request from the registry and run the read-only preflight:
 
 ```powershell
 $registry = Get-Content experiments/official/official_experiments.json -Raw | ConvertFrom-Json
@@ -35,7 +31,7 @@ Invoke-RestMethod `
   -Body $request
 ```
 
-確認 provider 與容量後，以相同 request 建立新 run：
+After checking provider access and capacity, submit the same request for a new run:
 
 ```powershell
 Invoke-RestMethod `
@@ -45,11 +41,11 @@ Invoke-RestMethod `
   -Body $request
 ```
 
-這是大型正式執行。Canonical run 曾對本機 Ollama 發出 112,837 次外部呼叫，其中 3,904 次失敗；整體 run 為 `SUCCEEDED`，但 GAI 子項的 `status` 是 `failed`。論文引用 rule-based 與 GAI 結果時都必須保留這項限制，不能把整體成功解讀成每個 GAI 請求都成功。
+This is a large formal run. The canonical run made 112,837 external calls to the local Ollama provider, of which 3,904 failed. Its overall status was `SUCCEEDED`, while the GAI subset had `failed` status. Report that limitation when interpreting GAI results.
 
-## 2. Fault Attribution
+## Fault Attribution
 
-Fault Attribution 必須以已完成的 E2E run 為來源。Canonical job 對 27,000 個配對套用 `NONE/P/D/PD`，共有 108,000 案例；D fault 包含 `non_adjacent_destination` 與 `destination_capacity_overflow`。
+Fault Attribution requires a completed end-to-end source run. The reference job applies NONE, P, D, and PD conditions to 27,000 paired groups, producing 108,000 cases. Decision faults include `non_adjacent_destination` and `destination_capacity_overflow`.
 
 ```powershell
 $runId = 'decoupled-2-stage-20260807T174811035498Z-d772caee'
@@ -61,7 +57,7 @@ Invoke-RestMethod `
   -Body $faultRequest
 ```
 
-建立新 job：
+Create a new job:
 
 ```powershell
 $created = Invoke-RestMethod `
@@ -72,7 +68,7 @@ $created = Invoke-RestMethod `
 $created
 ```
 
-job 完成後，以回傳的 `$created.job_id` 建立 v4 formal evaluation：
+After the job completes, generate a formal evaluation for its new job ID:
 
 ```powershell
 $jobId = $created.job_id
@@ -81,4 +77,4 @@ Invoke-RestMethod `
   -Uri "http://localhost:18000/api/v1/decoupled-2-stage-experiment/runs/$runId/fault-attribution/jobs/$jobId/formal-evaluation"
 ```
 
-Canonical v4 記錄 37,433 個原始失敗分類案例，正確 29,226 個，diagnosis accuracy 為 0.7807549；P/D/PD 指標與 2,000 次 group bootstrap 都位於 current revision。
+The reference evaluation contains 37,433 failure-only classification cases and 29,226 correct diagnoses (accuracy `0.7807549`). Source-specific measures and 2,000 scenario-group bootstrap resamples are stored in the recorded revision. The baseline and stagewise analyses use a separate frozen fault job; see the [experimental results](../../EXPERIMENTAL_RESULTS.md) for that distinction.

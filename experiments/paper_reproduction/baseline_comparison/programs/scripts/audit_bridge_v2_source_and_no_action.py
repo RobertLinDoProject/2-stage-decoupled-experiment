@@ -16,7 +16,7 @@ import numpy as np
 
 
 WORKSPACE = Path(__file__).resolve().parents[1]
-OUT = WORKSPACE / "storage" / "validation" / "reviewer1_common_bridge"
+OUT = WORKSPACE / "storage" / "validation" / "source_diagnosis_audit"
 BRIDGE = WORKSPACE / "storage" / "validation" / "common_decision_evaluation_bridge_v2"
 RUN = WORKSPACE / "storage" / "published" / "runs" / "decoupled-2-stage-20260807T174811035498Z-d772caee"
 LI = RUN / "li_baseline" / "li-5c3553c7698a44c3"
@@ -506,10 +506,10 @@ def update_manifest_and_zip() -> None:
     manifest_path = OUT / "03_manifest.json"
     entries = []
     for path in sorted(OUT.rglob("*")):
-        if path.is_file() and path.name not in {"03_manifest.json", "reviewer1_common_bridge_v2.zip"}:
+        if path.is_file() and path.name not in {"03_manifest.json", "source_diagnosis_audit_v2.zip"}:
             entries.append({"path": path.relative_to(OUT).as_posix(), "bytes": path.stat().st_size, "sha256": sha(path)})
-    manifest_path.write_text(json.dumps({"package": "reviewer1_common_bridge", "version": "v2", "status": "completed_with_source_diagnosis", "files": entries, "audit": {"probability_safety_audit": "not_run"}}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    zip_path = OUT / "reviewer1_common_bridge_v2.zip"
+    manifest_path.write_text(json.dumps({"package": "source_diagnosis_audit", "version": "v2", "status": "completed_with_source_diagnosis", "files": entries, "audit": {"probability_safety_audit": "not_run"}}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    zip_path = OUT / "source_diagnosis_audit_v2.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for path in sorted(OUT.rglob("*")):
             if path.is_file() and path != zip_path:

@@ -31,10 +31,10 @@ The source and no-action audit is optional after the bridge has been generated:
 
 ## Frozen inputs
 
-The primary comparison uses the E2E run `decoupled-2-stage-20260807T174811035498Z-d772caee`, Li job `li-5c3553c7698a44c3`, Fault Attribution job `fault-befadf3bee90` at revision `20260930T001941-862cba58`, and `storage/validation/common_decision_evaluation_bridge_v2/common_candidate_assessment.csv`. These Q1 job IDs are fixed in the original runner; the official Fault Attribution registry lists a different canonical job. The Li inputs and split manifest, source files named in their checksum manifest, and Q1 fault formal evaluation must be available before execution.
+The primary comparison uses the E2E run `decoupled-2-stage-20260807T174811035498Z-d772caee`, Li job `li-5c3553c7698a44c3`, Fault Attribution job `fault-befadf3bee90` at revision `20260930T001941-862cba58`, and `storage/validation/common_decision_evaluation_bridge_v2/common_candidate_assessment.csv`. These frozen analysis job IDs are fixed in the original runner; the formal experiment registry lists a different reference Fault Attribution job. The Li inputs and split manifest, source files named in their checksum manifest, and analysis fault formal evaluation must be available before execution.
 
 The large frozen `storage/published/` artifacts and generated `storage/validation/` tables are local data dependencies; they are excluded from this code publication. Regenerating the bridge additionally needs the Li checkpoint files and the source M6/M7 records. The script validates source checksums, so a different run cannot silently replace the reported evidence.
 
 The results also provide inputs for the [stagewise failure-effect analysis](../fault_attribution/stagewise_failure_analysis/README.md). There is no dedicated frontend page for this offline comparison; see the [frontend presentation index](../presentation/README.md) for the shared application routes.
 
-See the [full experiment report](../../../Reviewer1_第一題_RouteA_B1_B2_B3_完整實驗報告.md) for reported values and interpretation limits. Canonical inputs and results are not copied into this package.
+See the [experimental design and results](../../../EXPERIMENTAL_RESULTS.md) for reported values and interpretation limits. Canonical inputs and results are not copied into this package.

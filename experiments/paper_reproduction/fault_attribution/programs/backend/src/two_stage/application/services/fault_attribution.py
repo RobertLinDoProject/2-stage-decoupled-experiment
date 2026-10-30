@@ -1490,7 +1490,7 @@ class FaultAttributionService:
         }
         summary["diagnosis_contract_tests"] = "diagnosis_contract_tests.json"
         self._write_json(job_root / "summary.json", summary)
-        report = "# Fault Attribution Report\n\n" + json.dumps(summary, ensure_ascii=False, indent=2) + "\n\nThis is a controlled offline experiment; it is not a guarantee of reviewer acceptance.\n"
+        report = "# Fault Attribution Report\n\n" + json.dumps(summary, ensure_ascii=False, indent=2) + "\n\nThis is a controlled offline experiment; its findings are limited to the recorded scenarios and interventions.\n"
         (job_root / "report.md").write_text(report, encoding="utf-8")
         summary["artifacts"].append("fault-attribution-bundle.zip")
         self._write_json(job_root / "summary.json", summary)
@@ -1557,7 +1557,7 @@ class FaultAttributionService:
         summary["formal_evaluation"] = {"status": formal["status"], "version": formal["version"],
             "strata_count": len(formal["strata"]), "artifact": "formal_evaluation.json"}
         self._write_json(stage / "summary.json", summary)
-        (stage / "report.md").write_text("# Fault Attribution Report\n\n" + json.dumps(summary, ensure_ascii=False, indent=2) + "\n\nSee formal_evaluation.md for source Precision/Recall/F1 and Macro-F1. These controlled results do not guarantee reviewer acceptance.\n", encoding="utf-8")
+        (stage / "report.md").write_text("# Fault Attribution Report\n\n" + json.dumps(summary, ensure_ascii=False, indent=2) + "\n\nSee formal_evaluation.md for source Precision/Recall/F1 and Macro-F1. These controlled results do not establish deployment-time diagnostic accuracy.\n", encoding="utf-8")
         self._write_json(stage / "job.json", {**job, "summary": summary})
         # Keep original evidence immutable; bundle reads it directly without copying multi-GB files.
         self._write_bundle(stage, source_root=root)
@@ -1575,12 +1575,11 @@ class FaultAttributionService:
         return path
 
     def evidence_audit(self, run_id: str, job_id: str) -> dict[str, Any]:
-        """Build a reviewer-facing evidence audit from completed checkpoints.
+        """Build an evidence audit from completed checkpoints.
 
         The audit is deliberately separate from the diagnostic score.  It
         reports what the existing run proves, what it does not record, and
-        which additional validation is still required before making a full
-        Reviewer #1 claim.
+        which additional validation is needed for broader study claims.
         """
         job = self._load_job(run_id, job_id)
         job_root = self._job_root(run_id, job_id)
@@ -1649,26 +1648,26 @@ class FaultAttributionService:
         contract_available = contract_payload.get("status") == "available"
         missing: list[str] = []
         if not contract_available:
-            missing.append("尚未保存標籤、匿名 ID 與案例順序不變性的診斷契約測試紀錄。")
+            missing.append("Diagnosis contract tests for label, anonymous-ID, and row-order invariance have not been recorded.")
         if diagnosis_contract_invalid_rows:
-            missing.append(f"目前 checkpoint 有 {diagnosis_contract_invalid_rows:,} 筆尚未以 validation_boolean_dto_v1 保存；需重新執行或明確標記為舊版衍生資料。")
+            missing.append(f"The checkpoint contains {diagnosis_contract_invalid_rows:,} rows without validation_boolean_dto_v1; rerun them or mark them as legacy derived data.")
         if not formal_available:
-            missing.append("尚未產生按拓樸、模型、密度及故障類型分層的正式評估表。")
+            missing.append("Formal evaluation strata by topology, model, density, and fault type are not available yet.")
         if not formal_available or not formal_payload.get("conditional_failure_set"):
-            missing.append("條件式失敗集合與完整候選集合尚未在同一份修稿報告中分開呈現。")
-        reviewer_metrics_status = "available" if formal_available else "partial"
-        reviewer_metrics_detail = f"已產生 {formal_strata_count} 個分層，包含完整集合、條件式失敗集合與場景群組 bootstrap。" if formal_available else "已有 bootstrap 與混淆矩陣，尚需產生分層結果與完整／條件式集合報告。"
+            missing.append("The conditional failure set and complete candidate set are not yet reported separately.")
+        publication_metrics_status = "available" if formal_available else "partial"
+        publication_metrics_detail = f"Generated {formal_strata_count} strata, including complete and conditional-failure sets with scenario-group bootstrap." if formal_available else "Bootstrap and confusion-matrix results are available; stratified and complete-versus-conditional reports are still needed."
         blind_status = "available" if contract_available and not diagnosis_contract_invalid_rows else ("available_with_limits" if contract_available else "missing")
         evidence = [
-            {"id": "controlled_faults", "label": "四組受控故障與正常控制組", "status": "available", "detail": f"已產生 {label_counts.get('NONE', 0) + label_counts.get('P', 0) + label_counts.get('D', 0) + label_counts.get('PD', 0):,} 筆衍生案例。"},
-            {"id": "replacement_checks", "label": "四次替換檢查證據", "status": "available", "detail": "每筆案例保存原始、感知替換、決策替換與雙重替換結果。"},
-            {"id": "known_labels", "label": "已知來源標籤對照", "status": "available_with_limits", "detail": "標籤與診斷矩陣已保存；正式評估另以實際注入成立與完整／條件式集合分層。"},
-            {"id": "blind_validation", "label": "盲於標籤的獨立驗證", "status": blind_status, "detail": "手動判定表、額外欄位拒絕及順序不變性測試已保存；既有 checkpoint 若非新版 DTO 會另列限制。" if contract_available else "尚未保存診斷契約測試紀錄。"},
-            {"id": "reviewer_ready_metrics", "label": "Reviewer 可直接引用的量化評估", "status": reviewer_metrics_status, "detail": reviewer_metrics_detail},
+            {"id": "controlled_faults", "label": "Controlled fault and no-fault conditions", "status": "available", "detail": f"Generated {label_counts.get('NONE', 0) + label_counts.get('P', 0) + label_counts.get('D', 0) + label_counts.get('PD', 0):,} derived cases."},
+            {"id": "replacement_checks", "label": "Four-way replacement evidence", "status": "available", "detail": "Each case records original, perception-replaced, decision-replaced, and jointly replaced outcomes."},
+            {"id": "known_labels", "label": "Known source-label comparison", "status": "available_with_limits", "detail": "Labels and diagnosis matrices are saved; formal evaluation separates effective injections and complete versus conditional sets."},
+            {"id": "blind_validation", "label": "Label-blind independent validation", "status": blind_status, "detail": "Manual vectors, extra-field rejection, and order-invariance tests are saved; legacy checkpoint DTOs are reported as a limitation." if contract_available else "Diagnosis contract test records are not available yet."},
+            {"id": "publication_metrics", "label": "Publication-ready quantitative evaluation", "status": publication_metrics_status, "detail": publication_metrics_detail},
         ]
         return {
             "status": "PARTIAL",
-            "readiness": "可作為診斷證據，尚不足以單獨宣稱完整符合 Reviewer 第 1 題。",
+            "readiness": "Diagnostic evidence is available; broader claims require the listed validation.",
             "source_run_id": run_id,
             "job_id": job_id,
             "job_status": job.get("status"),

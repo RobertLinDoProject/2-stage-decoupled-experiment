@@ -495,7 +495,7 @@ def write_report(summary: dict[str, Any]) -> str:
 
 ## 結論
 
-本版確實改用既有專案的凍結產物，而不是 C4 先前版本自行產生的測試集。實驗分成 reviewer #1 原文允許的兩條證據路線：
+This analysis uses frozen artifacts from the project rather than an independently generated test set. It has two complementary evidence streams:
 
 1. **Route A（representative uncertainty-propagation / safety-validation）**：比較 Li-like 1,000 possible worlds Baseline 與規則式 Two-Stage；兩者讀取相同 held-out observation、M3 topology、Original M6 action、校準 residual 與 M7 truth。
 2. **Route B（controlled fault attribution）**：以已知 P／D／PD failure-source labels 評估單一 final gate Baseline 與 Two-Stage decomposition 的診斷能力。

@@ -15,4 +15,4 @@ The offline stagewise failure-effect analysis is documented separately in [stage
 
 For the official API experiment's canonical job, formal revision, request, and execution procedure, see the [official experiment guide](../../official/README.md). The interactive page is available at /fault-attribution. The canonical frontend source remains in the repository-root frontend/ directory; see the [frontend presentation index](../presentation/README.md).
 
-This package does not include the large storage/ inputs or results. A new API run requires a fully completed source run. See the [full experiment report](../../../Reviewer1_第一題_RouteA_B1_B2_B3_完整實驗報告.md) for reported values and limitations.
+This package does not include the large storage/ inputs or results. A new API run requires a fully completed source run. See the [experimental design and results](../../../EXPERIMENTAL_RESULTS.md) for reported values and limitations.
