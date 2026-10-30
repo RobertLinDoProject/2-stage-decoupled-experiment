@@ -33,7 +33,90 @@ class RunExecutionManager:
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="decoupled-run")
         self._jobs: dict[str, RunJob] = {}
         self._boundary_jobs: dict[str, RunJob] = {}
+        self._fault_attribution_jobs: dict[str, RunJob] = {}
+        self._formal_jobs: dict[tuple[str, str], Future[Any]] = {}
+        self._li_baseline_jobs: dict[str, RunJob] = {}
         self._lock = threading.Lock()
+
+
+
+
+
+
+    def submit_li_baseline(self, settings: Settings, run_id: str, request: dict[str, Any]) -> dict[str, Any]:
+        from two_stage.application.services.li_baseline_experiment import LiBaselineService
+
+        created = LiBaselineService(settings).create_job(run_id, request)
+        job_id = str(created["job_id"])
+        event = threading.Event()
+        future = self._executor.submit(self._execute_li_baseline, settings, run_id, job_id, event)
+        with self._lock:
+            self._li_baseline_jobs[job_id] = RunJob(run_id, event, future)
+        return created
+
+    def reconcile_stale_li_baseline(self, settings: Settings, run_id: str, job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if payload.get("status") not in {"QUEUED", "RUNNING", "FINALIZING", "CANCEL_REQUESTED"}:
+            return payload
+        with self._lock:
+            job = self._li_baseline_jobs.get(job_id)
+        if job is not None and not job.future.done():
+            return payload
+        try:
+            updated = datetime.fromisoformat(str(payload["updated_at"]).replace("Z", "+00:00"))
+            if datetime.now(UTC) - updated < timedelta(seconds=10):
+                return payload
+        except (KeyError, ValueError):
+            pass
+        from two_stage.application.services.li_baseline_experiment import LiBaselineService
+
+        return LiBaselineService(settings)._update_job(run_id, job_id, status="INTERRUPTED_RESUMABLE", message="背景程序已中斷，完整 trial 可續跑。")
+
+    def cancel_li_baseline(self, settings: Settings, run_id: str, job_id: str) -> bool:
+        from two_stage.application.services.li_baseline_experiment import LiBaselineService
+
+        service = LiBaselineService(settings)
+        state = service.get_job(run_id, job_id)
+        with self._lock:
+            job = self._li_baseline_jobs.get(job_id)
+        if job is None or job.future.done() or state["status"] not in {"QUEUED", "RUNNING", "FINALIZING", "CANCEL_REQUESTED"}:
+            return False
+        job.cancel_event.set()
+        cancelled = job.future.cancel()
+        service._update_job(run_id, job_id, status="CANCELLED" if cancelled else "CANCEL_REQUESTED", message="已要求取消；完整 trial checkpoint 保留。")
+        return True
+
+    def resume_li_baseline(self, settings: Settings, run_id: str, job_id: str) -> bool:
+        from two_stage.application.services.li_baseline_experiment import LiBaselineService
+
+        service = LiBaselineService(settings)
+        state = self.reconcile_stale_li_baseline(settings, run_id, job_id, service.get_job(run_id, job_id))
+        with self._lock:
+            current = self._li_baseline_jobs.get(job_id)
+            if current is not None and not current.future.done():
+                return False
+            if state["status"] not in {"CANCELLED", "FAILED", "INTERRUPTED_RESUMABLE"}:
+                return False
+            service._assert_frozen(run_id, job_id)
+            service._update_job(run_id, job_id, status="QUEUED", message="Baseline 已排入續跑。")
+            event = threading.Event()
+            future = self._executor.submit(self._execute_li_baseline, settings, run_id, job_id, event)
+            self._li_baseline_jobs[job_id] = RunJob(run_id, event, future)
+        return True
+
+
+
+
+
+    @staticmethod
+    def _execute_li_baseline(settings: Settings, run_id: str, job_id: str, event: threading.Event) -> None:
+        from two_stage.application.services.li_baseline_experiment import LiBaselineError, LiBaselineService
+
+        service = LiBaselineService(settings)
+        try:
+            service.run_job(run_id, job_id, event.is_set)
+        except Exception as exc:
+            service._update_job(run_id, job_id, status="FAILED", failure_code=exc.code if isinstance(exc, LiBaselineError) else "LI_BASELINE_INTERNAL_ERROR", message=str(exc))
+
 
     def _is_active(self, run_id: str) -> bool:
         with self._lock:
@@ -102,6 +185,118 @@ class RunExecutionManager:
         with self._lock:
             self._boundary_jobs[job_id] = RunJob(run_id=run_id, cancel_event=cancel_event, future=future)
         return True
+
+    def submit_formal_evaluation(self, settings: Settings, run_id: str, job_id: str) -> dict[str, Any]:
+        from two_stage.application.services.fault_attribution import FaultAttributionService, FaultAttributionError
+        service = FaultAttributionService(settings)
+        if service._load_job(run_id, job_id).get("status") != "SUCCEEDED":
+            raise FaultAttributionError("FORMAL_EVALUATION_NOT_READY", "A completed fault job is required.")
+        key = (run_id, job_id)
+        with self._lock:
+            current = self._formal_jobs.get(key)
+            if current is not None and not current.done():
+                return service.evaluation_state(run_id, job_id)
+            state = service.set_evaluation_state(run_id, job_id, "QUEUED")
+            self._formal_jobs[key] = self._executor.submit(self._execute_formal_evaluation, settings, run_id, job_id)
+            return state
+
+    def _execute_formal_evaluation(self, settings: Settings, run_id: str, job_id: str) -> None:
+        from two_stage.application.services.fault_attribution import FaultAttributionService
+        service = FaultAttributionService(settings)
+        try:
+            service.rebuild_formal_evaluation(run_id, job_id)
+        except Exception as exc:
+            service.set_evaluation_state(run_id, job_id, "FAILED", message=str(exc))
+
+    def get_formal_evaluation(self, settings: Settings, run_id: str, job_id: str) -> dict[str, Any]:
+        from two_stage.application.services.fault_attribution import FaultAttributionService
+        value = FaultAttributionService(settings).formal_evaluation(run_id, job_id)
+        with self._lock:
+            current = self._formal_jobs.get((run_id, job_id))
+            active = current is not None and not current.done()
+        if value["update_state"]["status"] in {"QUEUED", "RUNNING", "FINALIZING"} and not active:
+            value["update_state"] = {**value["update_state"], "status": "INTERRUPTED", "message": "評估程序已中斷，可重新更新；原結果仍保留。"}
+        return value
+
+    def submit_fault_attribution(self, settings: Settings, run_id: str, request: dict[str, Any]) -> dict[str, Any]:
+        from two_stage.application.services.fault_attribution import FaultAttributionService
+
+        service = FaultAttributionService(settings)
+        created = service.create_job(run_id, request)
+        job_id = str(created["job_id"])
+        cancel_event = threading.Event()
+        future = self._executor.submit(self._execute_fault_attribution, settings, run_id, job_id, cancel_event)
+        with self._lock:
+            self._fault_attribution_jobs[job_id] = RunJob(run_id=run_id, cancel_event=cancel_event, future=future)
+        return created
+
+    def cancel_fault_attribution(self, job_id: str) -> bool:
+        with self._lock:
+            job = self._fault_attribution_jobs.get(job_id)
+        if job is None or job.future.done():
+            return False
+        job.cancel_event.set()
+        return True
+
+    def reconcile_stale_fault_attribution(self, settings: Settings, run_id: str, job_id: str, payload: dict[str, Any], *, stale_after_seconds: int = 10) -> dict[str, Any]:
+        """Expose a fault job interrupted by an API restart as resumable."""
+        status = str(payload.get("status", ""))
+        if status not in {"QUEUED", "RUNNING", "FINALIZING"}:
+            return payload
+        with self._lock:
+            current = self._fault_attribution_jobs.get(job_id)
+        if current is not None and not current.future.done():
+            return payload
+        updated_at = str(payload.get("updated_at", ""))
+        try:
+            last_update = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+            if datetime.now(UTC) - last_update < timedelta(seconds=stale_after_seconds):
+                return payload
+        except ValueError:
+            return payload
+        from two_stage.application.services.fault_attribution import FaultAttributionService
+
+        service = FaultAttributionService(settings)
+        return service._update_job(
+            run_id,
+            job_id,
+            status="INTERRUPTED_RESUMABLE",
+            message="API worker 已中斷；已完成的分片保留，可從 checkpoint 續跑結果整理。",
+        )
+
+    def resume_fault_attribution(self, settings: Settings, run_id: str, job_id: str) -> bool:
+        from two_stage.application.services.fault_attribution import FaultAttributionService
+
+        with self._lock:
+            current = self._fault_attribution_jobs.get(job_id)
+            if current is not None and not current.future.done():
+                return False
+        service = FaultAttributionService(settings)
+        job = service.get_job(run_id, job_id)
+        if str(job.get("status")) not in {"CANCELLED", "FAILED", "FINALIZING", "INTERRUPTED_RESUMABLE"}:
+            return False
+        cancel_event = threading.Event()
+        future = self._executor.submit(self._execute_fault_attribution, settings, run_id, job_id, cancel_event)
+        with self._lock:
+            self._fault_attribution_jobs[job_id] = RunJob(run_id=run_id, cancel_event=cancel_event, future=future)
+        return True
+
+    def _execute_fault_attribution(self, settings: Settings, run_id: str, job_id: str, cancel_event: threading.Event) -> None:
+        from two_stage.application.services.fault_attribution import FaultAttributionError, FaultAttributionService
+
+        service = FaultAttributionService(settings)
+        try:
+            service.run_job(run_id, job_id, cancel_event.is_set)
+        except FaultAttributionError as exc:
+            try:
+                service._update_job(run_id, job_id, status="FAILED", failure_code=exc.code, message=exc.message, failure_details=exc.details)
+            except Exception:
+                pass
+        except Exception as exc:
+            try:
+                service._update_job(run_id, job_id, status="FAILED", failure_code="FAULT_ATTRIBUTION_INTERNAL_ERROR", message=str(exc))
+            except Exception:
+                pass
 
     def _execute_boundary(self, settings: Settings, run_id: str, job_id: str, cancel_event: threading.Event) -> None:
         from two_stage.application.services.perception_error_boundary import BoundaryServiceError, PerceptionErrorBoundaryService

@@ -13,11 +13,14 @@ dependencies = [
   "pydantic>=2.8",
   "pydantic-settings>=2.4",
   "structlog>=24.2",
-  "pyarrow>=16.0"
+  "pyarrow>=16.0",
+  "numpy>=2.0",
+  "matplotlib==3.10.8"
 ]
 
 [project.optional-dependencies]
 dev = [
+  "pytest>=8.0",
   "ruff>=0.6",
   "mypy>=1.11"
 ]

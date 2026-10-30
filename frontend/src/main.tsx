@@ -3,14 +3,21 @@ import ReactDOM from "react-dom/client";
 import { CssBaseline, ThemeProvider } from "@mui/material";
 
 import { App } from "./app/App";
+import FaultAttributionPage from "./app/FaultAttributionPage";
 import { theme } from "./theme/theme";
 import "./styles.css";
+
+function RootPage() {
+  return window.location.pathname === "/fault-attribution"
+    ? <FaultAttributionPage />
+    : <App />;
+}
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <App />
+      <RootPage />
     </ThemeProvider>
   </React.StrictMode>
 );

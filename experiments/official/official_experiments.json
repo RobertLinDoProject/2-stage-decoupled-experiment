@@ -1,0 +1,226 @@
+{
+  "schema_version": "official_experiment_registry_v1",
+  "scope": "End-to-End main experiment and Fault Attribution for the paper and Reviewer 1 Question 1.",
+  "policy": {
+    "canonical_results_are_immutable": true,
+    "new_runs_must_use_new_output_paths": true,
+    "registry_paths_are_relative_to_project_root": true
+  },
+  "shared_required_paths": [
+    "docker-compose.yml",
+    "backend/pyproject.toml",
+    "backend/src/two_stage/settings.py",
+    "backend/src/two_stage/api/main.py",
+    "experiments/official/README.md",
+    "data/Perception資料/A1_benchmark_samples_combined.csv",
+    "data/Perception資料/A2_perception_model_registry.csv",
+    "data/Perception資料/A3_model_predictions_raw.csv",
+    "data/Topology資料/topology_input_manifest.json",
+    "data/Topology資料/fcu_map_neww.json",
+    "data/Topology資料/fcu_neighbors.json",
+    "data/Topology資料/fcu_rule.json",
+    "data/Topology資料/Taichung Lantern Festival_map_neww.json",
+    "data/Topology資料/Taichung Lantern Festival_neighbors.json",
+    "data/Topology資料/Taichung Lantern Festival_rule.json",
+    "data/Topology資料/Taipei New Year's Eve_map_neww.json",
+    "data/Topology資料/Taipei New Year's Eve_neighbors.json",
+    "data/Topology資料/Taipei New Year's Eve_rule.json"
+  ],
+  "shared_frontend_required_paths": [
+    "frontend/Dockerfile",
+    "frontend/package.json",
+    "frontend/pnpm-lock.yaml",
+    "frontend/pnpm-workspace.yaml",
+    "frontend/index.html",
+    "frontend/eslint.config.js",
+    "frontend/tsconfig.json",
+    "frontend/tsconfig.node.json",
+    "frontend/vite.config.ts",
+    "frontend/src/main.tsx",
+    "frontend/src/styles.css",
+    "frontend/src/theme/theme.ts",
+    "frontend/src/types/mui-icons.d.ts",
+    "frontend/src/vite-env.d.ts"
+  ],
+  "experiment_lines": {
+    "end_to_end_main": {
+      "title": "原始 2-stage End-to-End 主實驗",
+      "canonical_run_id": "decoupled-2-stage-20260807T174811035498Z-d772caee",
+      "profile_id": "decoupled_2_stage_rule_source_comparison_v1",
+      "expected": {
+        "status": "SUCCEEDED",
+        "topology_count": 3,
+        "perception_model_count": 5,
+        "regime_count": 3,
+        "rule_source_count": 2,
+        "decision_interfaces": [
+          "rule_based",
+          "gai"
+        ],
+        "trial_count_per_condition": 300,
+        "scenarios_per_regime": 300,
+        "condition_count": 30,
+        "m7_validation_rows": 108000
+      },
+      "execution": {
+        "kind": "api_async_job",
+        "endpoint": "POST /api/v1/decoupled-2-stage-experiment/runs",
+        "preflight_endpoint": "POST /api/v1/decoupled-2-stage-experiment/preflight",
+        "request": {
+          "run_purpose": "formal",
+          "root_seed": 114,
+          "split": "test",
+          "trial_count_per_condition": 300,
+          "scenarios_per_regime": 300,
+          "risk_f_beta": 2.0,
+          "risk_threshold": 0.82,
+          "scenario_alpha": 2.0,
+          "scenario_beta": 2.0,
+          "rho": 0.55,
+          "hotspot_selection": "top_capacity_quartile",
+          "rule_source_ids": [
+            "human_manual_v1",
+            "ai_generated_derived_v1"
+          ],
+          "selected_topology_ids": [
+            "fcu",
+            "taichung_lantern_festival",
+            "taipei_new_years_eve"
+          ],
+          "selected_model_ids": [
+            "yolov8_det_v1",
+            "yolov11_det_v1",
+            "rtdetr_det_v1",
+            "csrnet_den_v1",
+            "mcnn_den_v1"
+          ],
+          "selected_regimes": [
+            "LOW",
+            "MEDIUM",
+            "HIGH"
+          ],
+          "selected_interfaces": [
+            "rule_based",
+            "gai"
+          ],
+          "gai_provider": "ollama"
+        }
+      },
+      "required_paths": [
+        "configs/decoupled_2_stage_experiment_v1.yaml",
+        "configs/decoupled_2_stage_rule_source_comparison_v1.yaml",
+        "contracts/decoupled_2_stage_experiment_contracts.md",
+        "backend/src/two_stage/api/routers/decoupled_experiment.py",
+        "backend/src/two_stage/application/use_cases/decoupled_2_stage_experiment.py",
+        "backend/src/two_stage/application/services/run_execution.py",
+        "backend/src/two_stage/application/services/topology_input_contract.py",
+        "backend/src/two_stage/application/services/insight_report.py",
+        "backend/src/two_stage/domain/ports/decision_interface.py",
+        "backend/src/two_stage/infrastructure/decision_adapters",
+        "data/Topology資料/AI生成/topology_input_manifest.json",
+        "data/Topology資料/AI生成/fcu_map_neww.json",
+        "data/Topology資料/AI生成/fcu_neighbors.json",
+        "data/Topology資料/AI生成/fcu_rule.json",
+        "data/Topology資料/AI生成/Taichung Lantern Festival_map_neww.json",
+        "data/Topology資料/AI生成/Taichung Lantern Festival_neighbors.json",
+        "data/Topology資料/AI生成/Taichung Lantern Festival_rule.json",
+        "data/Topology資料/AI生成/Taipei New Year's Eve_map_neww.json",
+        "data/Topology資料/AI生成/Taipei New Year's Eve_neighbors.json",
+        "data/Topology資料/AI生成/Taipei New Year's Eve_rule.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M0",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M1",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M2",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M3",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M4",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M5",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M6",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M7",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M8",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M9"
+      ],
+      "frontend_required_paths": [
+        "frontend/src/app/App.tsx"
+      ],
+      "canonical_records": [
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M0/experiment_manifest.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M0/preflight_report.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M9/reproducibility_manifest.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M9/run_summary.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M9/insight_report.md",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/M9/decoupled_2_stage_rule_source_comparison_all_tables.xlsx"
+      ]
+    },
+    "fault_attribution": {
+      "title": "Fault Attribution 正式實驗",
+      "source_run_id": "decoupled-2-stage-20260807T174811035498Z-d772caee",
+      "canonical_job_id": "fault-2fc1fea3ba12",
+      "current_revision": "20260930T000538-84579bb2",
+      "expected": {
+        "job_status": "SUCCEEDED",
+        "case_count": 108000,
+        "pair_count": 27000,
+        "failure_classification_case_count": 37433,
+        "correct_failure_classifications": 29226,
+        "formal_evaluation_version": "fault_attribution_formal_evaluation_v4",
+        "bootstrap_iterations": 2000
+      },
+      "execution": {
+        "kind": "api_async_job",
+        "preflight_endpoint": "POST /api/v1/decoupled-2-stage-experiment/runs/{run_id}/fault-attribution/preflight",
+        "job_endpoint": "POST /api/v1/decoupled-2-stage-experiment/runs/{run_id}/fault-attribution/jobs",
+        "formal_evaluation_endpoint": "POST /api/v1/decoupled-2-stage-experiment/runs/{run_id}/fault-attribution/jobs/{job_id}/formal-evaluation",
+        "request": {
+          "topology_ids": [
+            "fcu",
+            "taichung_lantern_festival",
+            "taipei_new_years_eve"
+          ],
+          "model_ids": [
+            "csrnet_den_v1",
+            "mcnn_den_v1",
+            "rtdetr_det_v1",
+            "yolov11_det_v1",
+            "yolov8_det_v1"
+          ],
+          "regimes": [
+            "HIGH",
+            "LOW",
+            "MEDIUM"
+          ],
+          "fault_types": [
+            "non_adjacent_destination",
+            "destination_capacity_overflow"
+          ]
+        }
+      },
+      "required_paths": [
+        "backend/src/two_stage/application/services/fault_attribution.py",
+        "backend/src/two_stage/application/services/fault_classification.py",
+        "backend/src/two_stage/tests/test_fault_attribution.py",
+        "backend/src/two_stage/tests/test_fault_classification.py",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/job.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/cases.csv",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/cases.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/summary.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/report.md",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/diagnosis_contract_tests.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/formal_evaluation_current.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/evaluation_revisions/20260930T000538-84579bb2/formal_evaluation.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/evaluation_revisions/20260930T000538-84579bb2/formal_evaluation.csv",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/evaluation_revisions/20260930T000538-84579bb2/formal_evaluation.md"
+      ],
+      "frontend_required_paths": [
+        "frontend/src/app/FaultAttributionPage.tsx",
+        "frontend/src/app/FaultAttributionPanel.tsx",
+        "frontend/src/app/FailureClassification.tsx",
+        "frontend/src/app/PairedInterventionPatterns.tsx"
+      ],
+      "canonical_records": [
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/job.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/summary.json",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/report.md",
+        "storage/published/runs/decoupled-2-stage-20260807T174811035498Z-d772caee/fault_attribution/fault-2fc1fea3ba12/formal_evaluation_current.json"
+      ]
+    }
+  }
+}

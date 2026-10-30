@@ -1,0 +1,8 @@
+{
+  "purpose": "Controlled stagewise failure-effect analysis using frozen perception and decision interventions",
+  "source_root": "../../../../",
+  "source_files": [
+    "experiments/exp_a/c4_rule_based_architecture_isolation/run_c4_v9_decoupling_effects.py"
+  ],
+  "inputs_included": false
+}

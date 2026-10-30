@@ -1,0 +1,19 @@
+{
+  "purpose": "Li-inspired uncertainty-propagation baseline and two-stage safety-validation comparison",
+  "source_root": "../../../",
+  "source_files": [
+    "backend/pyproject.toml",
+    "backend/src/two_stage/application/services/li_baseline.py",
+    "experiments/exp_a/c4_rule_based_architecture_isolation/run_c4_v8_real_artifacts.py",
+    "experiments/exp_a/c4_rule_based_architecture_isolation/run_c4_v8_route_a_convergence.py",
+    "experiments/exp_a/c4_rule_based_architecture_isolation/run_c4_v8_route_a_calibration_efficiency.py",
+    "experiments/exp_a/c4_rule_based_architecture_isolation/run_c4_v8_route_a_low_k_curve.py",
+    "experiments/exp_a/c4_rule_based_architecture_isolation/run_c4_v8_threshold_sensitivity.py",
+    "backend/src/two_stage/application/services/li_baseline_experiment.py",
+    "backend/src/two_stage/api/routers/li_baseline.py",
+    "backend/src/two_stage/tests/test_li_baseline.py",
+    "scripts/build_common_decision_evaluation_bridge_v2.py",
+    "scripts/audit_bridge_v2_source_and_no_action.py"
+  ],
+  "inputs_included": false
+}

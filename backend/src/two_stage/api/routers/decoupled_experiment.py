@@ -22,6 +22,7 @@ from two_stage.application.use_cases.decoupled_2_stage_experiment import (
 )
 from two_stage.application.services.topology_flow_preview import PreviewServiceError, TopologyFlowPreviewService
 from two_stage.application.services.perception_error_boundary import BoundaryServiceError, PerceptionErrorBoundaryService
+from two_stage.application.services.fault_attribution import FaultAttributionError, FaultAttributionService
 from two_stage.settings import get_settings
 from two_stage.application.services.run_execution import run_execution_manager
 
@@ -64,6 +65,13 @@ class BoundaryAnalysisRequest(BaseModel):
     model_id: str = Field(min_length=1)
     regime: str = Field(min_length=1)
     decision_interface: str = Field(default="rule_based", min_length=1)
+
+
+class FaultAttributionRequest(BaseModel):
+    topology_ids: list[str] | None = None
+    model_ids: list[str] | None = None
+    regimes: list[str] | None = None
+    fault_types: list[Literal["non_adjacent_destination", "destination_capacity_overflow"]] | None = None
 
 
 @router.get("/metadata")
@@ -269,6 +277,143 @@ def get_run(run_id: str) -> dict[str, Any]:
         return run_execution_manager.reconcile_stale_run(settings, service.get_run(run_id))
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _raise_fault_error(exc: FaultAttributionError) -> None:
+    raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": exc.message, **exc.details}) from exc
+
+
+@router.get("/runs/{run_id}/fault-attribution/capability")
+def get_fault_attribution_capability(run_id: str) -> JSONResponse:
+    return JSONResponse(content=FaultAttributionService(get_settings()).capability(run_id))
+
+
+@router.post("/runs/{run_id}/fault-attribution/preflight")
+def fault_attribution_preflight(run_id: str, request: FaultAttributionRequest) -> JSONResponse:
+    try:
+        payload = FaultAttributionService(get_settings()).preflight(run_id, request.model_dump())
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    return JSONResponse(content=payload)
+
+
+@router.post("/runs/{run_id}/fault-attribution/jobs")
+def create_fault_attribution_job(run_id: str, request: FaultAttributionRequest) -> JSONResponse:
+    try:
+        created = run_execution_manager.submit_fault_attribution(get_settings(), run_id, request.model_dump())
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    return JSONResponse(status_code=202, content=created)
+
+
+@router.get("/runs/{run_id}/fault-attribution/jobs")
+def list_fault_attribution_jobs(run_id: str) -> list[dict[str, Any]]:
+    try:
+        FaultAttributionService(get_settings())._require_source(run_id)
+        settings = get_settings()
+        service = FaultAttributionService(settings)
+        return [run_execution_manager.reconcile_stale_fault_attribution(settings, run_id, str(job.get("job_id", "")), job) for job in service.list_jobs(run_id)]
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    return []
+
+
+@router.get("/runs/{run_id}/fault-attribution/jobs/{job_id}")
+def get_fault_attribution_job(run_id: str, job_id: str) -> JSONResponse:
+    try:
+        settings = get_settings()
+        service = FaultAttributionService(settings)
+        payload = service.get_job(run_id, job_id)
+        return JSONResponse(content=run_execution_manager.reconcile_stale_fault_attribution(settings, run_id, job_id, payload))
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    raise AssertionError("unreachable")
+
+
+@router.get("/runs/{run_id}/fault-attribution/jobs/{job_id}/summary")
+def get_fault_attribution_summary(run_id: str, job_id: str) -> JSONResponse:
+    try:
+        return JSONResponse(content=FaultAttributionService(get_settings()).get_summary(run_id, job_id))
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    raise AssertionError("unreachable")
+
+
+@router.get("/runs/{run_id}/fault-attribution/jobs/{job_id}/evidence-audit")
+def get_fault_attribution_evidence_audit(run_id: str, job_id: str) -> JSONResponse:
+    try:
+        return JSONResponse(content=FaultAttributionService(get_settings()).evidence_audit(run_id, job_id))
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    raise AssertionError("unreachable")
+
+
+@router.post("/runs/{run_id}/fault-attribution/jobs/{job_id}/formal-evaluation", status_code=202)
+def update_fault_attribution_formal_evaluation(run_id: str, job_id: str) -> JSONResponse:
+    try:
+        state = run_execution_manager.submit_formal_evaluation(get_settings(), run_id, job_id)
+        return JSONResponse(content=state, status_code=202)
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    raise AssertionError("unreachable")
+
+
+@router.get("/runs/{run_id}/fault-attribution/jobs/{job_id}/formal-evaluation")
+def get_fault_attribution_formal_evaluation(run_id: str, job_id: str) -> JSONResponse:
+    try:
+        return JSONResponse(content=run_execution_manager.get_formal_evaluation(get_settings(), run_id, job_id))
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    raise AssertionError("unreachable")
+
+
+@router.get("/runs/{run_id}/fault-attribution/jobs/{job_id}/formal-evaluation/download", response_model=None)
+def download_fault_attribution_formal_evaluation(run_id: str, job_id: str, format: str = Query(default="md", pattern="^(json|csv|md)$")) -> FileResponse:
+    try:
+        path = FaultAttributionService(get_settings()).formal_download_path(run_id, job_id, format)
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    return FileResponse(path, filename=f"fault-attribution-formal-evaluation-{job_id}.{path.suffix.lstrip('.')}")
+
+
+@router.get("/runs/{run_id}/fault-attribution/jobs/{job_id}/cases")
+def get_fault_attribution_cases(run_id: str, job_id: str, offset: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=1000)) -> JSONResponse:
+    try:
+        return JSONResponse(content=FaultAttributionService(get_settings()).get_cases(run_id, job_id, offset=offset, limit=limit))
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    raise AssertionError("unreachable")
+
+
+@router.get("/runs/{run_id}/fault-attribution/jobs/{job_id}/download", response_model=None)
+def download_fault_attribution(run_id: str, job_id: str, format: str = Query(default="md", pattern="^(json|csv|md|zip)$")) -> FileResponse:
+    try:
+        path = FaultAttributionService(get_settings()).download_path(run_id, job_id, format)
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    return FileResponse(path, filename=f"fault-attribution-{job_id}.{path.suffix.lstrip('.')}")
+
+
+@router.post("/runs/{run_id}/fault-attribution/jobs/{job_id}/cancel")
+def cancel_fault_attribution(run_id: str, job_id: str) -> JSONResponse:
+    try:
+        FaultAttributionService(get_settings()).get_job(run_id, job_id)
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    if not run_execution_manager.cancel_fault_attribution(job_id):
+        raise HTTPException(status_code=409, detail={"code": "FAULT_ATTRIBUTION_NOT_RUNNING", "message": "Fault attribution job is not running."})
+    return JSONResponse(status_code=202, content={"run_id": run_id, "job_id": job_id, "status": "CANCEL_REQUESTED"})
+
+
+@router.post("/runs/{run_id}/fault-attribution/jobs/{job_id}/resume")
+def resume_fault_attribution(run_id: str, job_id: str) -> JSONResponse:
+    try:
+        resumed = run_execution_manager.resume_fault_attribution(get_settings(), run_id, job_id)
+    except FaultAttributionError as exc:
+        _raise_fault_error(exc)
+    if not resumed:
+        raise HTTPException(status_code=409, detail={"code": "FAULT_ATTRIBUTION_NOT_RESUMABLE", "message": "Fault attribution job cannot be resumed."})
+    return JSONResponse(status_code=202, content={"run_id": run_id, "job_id": job_id, "status": "QUEUED"})
 
 
 @router.get("/runs/{run_id}/perception-error-boundary", response_model=None)

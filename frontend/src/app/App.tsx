@@ -551,7 +551,7 @@ type Metadata = {
   comparison_profile?: { profile_id: string; display_name: string };
 };
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:18000/api/v1").replace(/\/$/, "");
 const regimes = ["LOW", "MEDIUM", "HIGH"];
 const allFilter = "ALL";
 const metricTolerance = 1e-6;
@@ -1531,6 +1531,21 @@ export function App() {
                     ))}
                   </Select>
                 </FormControl>
+                {run?.status === "SUCCEEDED" && (
+                  <Alert severity="success" icon={<ScienceIcon />} className="run-history-attention">
+                    此 Run 已完成，可在下方「實驗參數」區按鈕開啟獨立的故障歸因實驗頁面。
+                  </Alert>
+                )}
+                {!run && completedHistory.length > 0 && (
+                  <Alert severity="info" icon={<ScienceIcon />} className="run-history-attention">
+                    請先選擇一個已完成的歷史 Run；載入後可從「實驗參數」區開啟故障歸因實驗。
+                  </Alert>
+                )}
+                {run?.status === "PARTIAL_QUOTA_EXHAUSTED" && (
+                  <Alert severity="warning" icon={<ScienceIcon />} className="run-history-attention">
+                    目前 Run 只有部分完成。故障歸因實驗只接受完整成功的 Run（SUCCEEDED），請選擇其他已完成 Run 或先 Resume。
+                  </Alert>
+                )}
                 {historyLoading && <LinearProgress className="run-history-progress" />}
                 {!historyLoading && completedHistory.length === 0 && (
                   <Typography variant="body2" color="text.secondary" className="run-history-empty">
@@ -1735,10 +1750,24 @@ export function App() {
                 <Button variant="outlined" size="large" startIcon={<RefreshIcon />} onClick={loadMetadata} disabled={loading}>
                   重新整理
                 </Button>
+                <Button
+                  component="a"
+                  href={run?.status === "SUCCEEDED" ? `/fault-attribution?run_id=${encodeURIComponent(run.run_id)}` : undefined}
+                  variant="outlined"
+                  color="secondary"
+                  size="large"
+                  startIcon={<ScienceIcon />}
+                  disabled={run?.status !== "SUCCEEDED" || loading}
+                >
+                  開啟故障歸因實驗
+                </Button>
                 {runProgress && isActiveRunStatus(runProgress.status) && <Button variant="outlined" color="warning" size="large" startIcon={<StopCircleIcon />} onClick={() => void cancelActiveRun()} disabled={runProgress.status === "CANCEL_REQUESTED"}>
                   取消背景 Run
                 </Button>}
               </Stack>
+              <Typography variant="caption" color="text.secondary">
+                故障歸因會在獨立路徑執行與呈現；需先選取完整成功的歷史 Run。原主實驗結果保留。
+              </Typography>
               {loading && <LinearProgress />}
               {runProgress && (
                 <Alert severity={runStatusSeverity(runProgress.status)} className="run-status-alert" aria-live="polite">

@@ -8,6 +8,7 @@ from two_stage.api.routers import (
     decoupled_experiment,
     health,
     integrated,
+    li_baseline,
     preflight,
     stage1,
     stage2,
@@ -41,7 +42,9 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Decoupled 2-Stage Experiment API",
         version="0.3.0-decoupled-2-stage",
-        description="Lean API for generating decoupled two-stage experiment tables from formal A/B data.",
+        description=(
+            "Lean API for generating decoupled two-stage experiment tables from formal A/B data."
+        ),
     )
     app.add_exception_handler(DomainValidationError, domain_validation_error_handler)
     app.add_exception_handler(ExperimentStateError, experiment_state_error_handler)
@@ -52,7 +55,12 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(health.router, prefix="/api/v1", tags=["health"])
-    app.include_router(decoupled_experiment.router, prefix="/api/v1", tags=["decoupled-2-stage-experiment"])
+    app.include_router(
+        decoupled_experiment.router,
+        prefix="/api/v1",
+        tags=["decoupled-2-stage-experiment"],
+    )
+    app.include_router(li_baseline.router, prefix="/api/v1", tags=["li-baseline"])
     app.include_router(preflight.router, prefix="/api/v1", tags=["preflight"])
     app.include_router(stage1.router, prefix="/api/v1", tags=["stage1-perception-benchmark"])
     app.include_router(stage2.router, prefix="/api/v1", tags=["stage2-topology-ideal"])
