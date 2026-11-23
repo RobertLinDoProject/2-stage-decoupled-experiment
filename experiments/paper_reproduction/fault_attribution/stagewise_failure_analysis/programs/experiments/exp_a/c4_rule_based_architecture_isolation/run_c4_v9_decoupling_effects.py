@@ -51,13 +51,6 @@ FAULT_JSON = (
     / "formal_evaluation.json"
 )
 
-SUMMARY_JSON = OUT / "c4_v9_summary.json"
-PAIRED_OUT = OUT / "c4_v9_paired_transitions.csv"
-FACTORIAL_OUT = OUT / "c4_v9_factorial_effects.csv"
-PATTERNS_OUT = OUT / "c4_v9_interaction_patterns.csv"
-SUBGROUP_OUT = OUT / "c4_v9_subgroup_effects.csv"
-REPORT_OUT = OUT / "c4_v9_report.md"
-ROOT_REPORT_OUT = ROOT / "C4_v9_解耦效果與交互作用_實驗設計與結果.md"
 
 BOOTSTRAP_ITERATIONS = 2000
 BOOTSTRAP_SEED = 114
@@ -210,8 +203,8 @@ def paired_cluster_bootstrap(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def load_paired_rows() -> list[dict[str, Any]]:
-    with PAIRED_CSV.open("r", encoding="utf-8-sig", newline="") as handle:
+def load_paired_rows(paired_csv: Path = PAIRED_CSV) -> list[dict[str, Any]]:
+    with paired_csv.open("r", encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
     if not rows:
         raise ValueError("No Ideal/Deployment pair rows were found")
@@ -644,23 +637,32 @@ ITT 是主要結果，保留所有完整生成組，包括沒有成功改變 act
 """
 
 
-def main() -> dict[str, Any]:
-    required = (V8_SUMMARY, V8_RESULTS, PAIRED_CSV, FAULT_JSON)
+def main(
+    *,
+    v8_summary: Path = V8_SUMMARY,
+    v8_results: Path = V8_RESULTS,
+    paired_csv: Path = PAIRED_CSV,
+    fault_evaluation: Path = FAULT_JSON,
+    output_dir: Path = OUT,
+    write_legacy_report: bool = True,
+    expected_pairs: int | None = 13_500,
+) -> dict[str, Any]:
+    required = (v8_summary, v8_results, paired_csv, fault_evaluation)
     missing = [str(path) for path in required if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"Missing frozen C4-v9 input artifacts: {missing}")
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    v8 = load_json(V8_SUMMARY)
-    formal = load_json(FAULT_JSON)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    v8 = load_json(v8_summary)
+    formal = load_json(fault_evaluation)
     if v8.get("status") != "SUCCEEDED":
         raise ValueError("C4-v8 must be SUCCEEDED before C4-v9 can inherit Route A")
     if str(formal.get("status", "")).upper() not in {"AVAILABLE", "SUCCEEDED", "COMPLETE"}:
         raise ValueError(
-            f"Frozen fault-attribution evaluation has an unusable status: {formal.get('status')}"
+            f"Fault-attribution evaluation has an unusable status: {formal.get('status')}"
         )
 
-    paired_rows = load_paired_rows()
+    paired_rows = load_paired_rows(paired_csv)
     pair_summary = paired_metrics(paired_rows)
     pair_summary["cluster_bootstrap_95ci"] = paired_cluster_bootstrap(paired_rows)
     pair_table_rows = paired_table(paired_rows)
@@ -723,10 +725,10 @@ def main() -> dict[str, Any]:
             == source_route_a_sha256,
             "v8_source_route_A_sha256": source_route_a_sha256,
             "v9_inherited_route_A_sha256": sha256_json(inherited_route_a),
-            "v8_summary_sha256": sha256_file(V8_SUMMARY),
-            "v8_results_sha256": sha256_file(V8_RESULTS),
-            "paired_source_sha256": sha256_file(PAIRED_CSV),
-            "fault_evaluation_sha256": sha256_file(FAULT_JSON),
+            "v8_summary_sha256": sha256_file(v8_summary),
+            "v8_results_sha256": sha256_file(v8_results),
+            "paired_source_sha256": sha256_file(paired_csv),
+            "fault_evaluation_sha256": sha256_file(fault_evaluation),
             "paired_row_count": len(paired_rows),
             "factorial_itt_group_count": factorial["intent_to_treat"]["group_count"],
             "factorial_effective_group_count": factorial["effective_intervention"][
@@ -755,21 +757,21 @@ def main() -> dict[str, Any]:
 
     if sha256_json(summary["route_A_safety_validation"]) != source_route_a_sha256:
         raise AssertionError("C4-v9 unexpectedly changed the inherited C4-v8 Route A")
-    if pair_summary["pair_count"] != 13_500:
+    if expected_pairs is not None and pair_summary["pair_count"] != expected_pairs:
         raise AssertionError(f"Unexpected paired N: {pair_summary['pair_count']}")
     if factorial["intent_to_treat"]["group_count"] * 4 != int(formal["overall"]["case_count"]):
-        raise AssertionError("2x2 group count does not reconcile to the 108,000 derived cases")
+        raise AssertionError("2x2 group count does not reconcile to the derived cases")
 
-    write_csv(PAIRED_OUT, pair_table_rows)
-    write_csv(FACTORIAL_OUT, factorial_csv_rows(factorial))
-    write_csv(PATTERNS_OUT, pattern_rows)
-    write_csv(SUBGROUP_OUT, subgroup_rows)
-    SUMMARY_JSON.write_text(
+    write_csv((output_dir / "c4_v9_paired_transitions.csv"), pair_table_rows)
+    write_csv((output_dir / "c4_v9_factorial_effects.csv"), factorial_csv_rows(factorial))
+    write_csv((output_dir / "c4_v9_interaction_patterns.csv"), pattern_rows)
+    write_csv((output_dir / "c4_v9_subgroup_effects.csv"), subgroup_rows)
+    (output_dir / "c4_v9_summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
     )
-    report = render_report(summary, pattern_rows)
-    REPORT_OUT.write_text(report, encoding="utf-8")
-    ROOT_REPORT_OUT.write_text(report, encoding="utf-8")
+    if write_legacy_report:
+        report = render_report(summary, pattern_rows)
+        (output_dir / "c4_v9_report.md").write_text(report, encoding="utf-8")
     return summary
 
 

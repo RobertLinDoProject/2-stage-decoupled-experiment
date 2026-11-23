@@ -258,8 +258,10 @@ def _pair_contract(
     }
 
 
-def build_bridge(source_root: Path, output_root: Path) -> dict[str, Any]:
-    li_root = source_root / "li_baseline" / LI_JOB_ID
+def build_bridge(
+    source_root: Path, output_root: Path, *, li_job_id: str = LI_JOB_ID
+) -> dict[str, Any]:
+    li_root = source_root / "li_baseline" / li_job_id
     inputs_path = li_root / "inputs.json"
     checkpoint_root = li_root / "checkpoints"
     inputs = _read_json(inputs_path)
@@ -442,10 +444,12 @@ def build_bridge(source_root: Path, output_root: Path) -> dict[str, Any]:
             }
         )
 
-    if len(case_rows) != 13_500:
-        raise ValueError(f"Expected 13,500 case rows, found {len(case_rows)}")
-    if candidate_count != 13_439:
-        raise ValueError(f"Expected 13,439 common candidates, found {candidate_count}")
+    expected_trials = {str(row["source_trial_id"]) for row in inputs["schedule"]}
+    actual_trials = {str(row["source_trial_id"]) for row in case_rows}
+    if actual_trials != expected_trials or len(case_rows) != len(inputs["schedule"]):
+        raise ValueError("Li checkpoint coverage does not match the scheduled trials")
+    if not candidate_rows:
+        raise ValueError("The run has no complete common Original M6 decisions")
     if action_match_count != candidate_count:
         raise ValueError(f"Action checksum mismatch in {candidate_count - action_match_count} candidates")
 
@@ -495,8 +499,8 @@ def build_bridge(source_root: Path, output_root: Path) -> dict[str, Any]:
         "bridge_version": BRIDGE_VERSION,
         "status": "completed",
         "scope": "Phase 1 analysis-only bridge; no new perception or Li experiment run",
-        "source_run_id": LI_RUN_ID,
-        "source_job_id": LI_JOB_ID,
+        "source_run_id": source_root.name,
+        "source_job_id": li_job_id,
         "case_count": len(case_rows),
         "common_candidate_count": len(candidate_rows),
         "parameters": {
@@ -532,7 +536,7 @@ def build_bridge(source_root: Path, output_root: Path) -> dict[str, Any]:
         },
         "limitations": [
             "Original M6 candidates are prevalidated under observed counts; observed D-level pass is therefore a component comparison, not validator discrimination accuracy.",
-            "The 13,439 candidate-level denominator excludes only cases without a common complete Original M6 D; all 13,500 cases remain in case-level outputs.",
+            "The candidate-level denominator excludes cases without a complete common Original M6 decision. All scheduled cases remain in case-level outputs.",
             "Ideal/Deployment reliability is represented as paired case outcomes here; R_ideal, R_deploy, and delta_R are aggregate measures and are not assigned as case-level reliability constants.",
             "Static Capacity and Controlled Fault Attribution remain separate evidence bundles and are not merged into these denominators.",
         ],
@@ -542,8 +546,8 @@ def build_bridge(source_root: Path, output_root: Path) -> dict[str, Any]:
     manifest = {
         "bridge_version": BRIDGE_VERSION,
         "created_at": datetime.now(UTC).isoformat(),
-        "source_run_id": LI_RUN_ID,
-        "source_job_id": LI_JOB_ID,
+        "source_run_id": source_root.name,
+        "source_job_id": li_job_id,
         "source_root": str(source_root),
         "output_root": str(output_root),
         "source_files": source_files,
@@ -552,8 +556,8 @@ def build_bridge(source_root: Path, output_root: Path) -> dict[str, Any]:
         "contract": {
             "common_candidate_label": "Common Candidate Assessment on Prevalidated Decisions",
             "candidate_anchor": "Original M6 D",
-            "case_denominator": 13500,
-            "candidate_denominator": 13439,
+            "case_denominator": len(case_rows),
+            "candidate_denominator": len(candidate_rows),
             "ground_truth_predecision_access": False,
             "observed_d_level_is_full_two_stage": False,
             "probability_audit_status": "not_run",
@@ -617,11 +621,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=None)
     parser.add_argument("--output-root", type=Path, default=None)
+    parser.add_argument("--li-job-id", default=LI_JOB_ID)
     args = parser.parse_args()
     workspace = Path(__file__).resolve().parents[1]
     source_root = args.source_root or workspace / "storage" / "published" / "runs" / LI_RUN_ID
     output_root = args.output_root or workspace / "storage" / "validation" / BRIDGE_VERSION
-    summary = build_bridge(source_root.resolve(), output_root.resolve())
+    summary = build_bridge(source_root.resolve(), output_root.resolve(), li_job_id=args.li_job_id)
     print(json.dumps({
         "status": summary["status"],
         "output_root": str(output_root.resolve()),

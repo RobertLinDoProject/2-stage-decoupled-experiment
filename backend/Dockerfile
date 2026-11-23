@@ -7,7 +7,8 @@ WORKDIR /app
 
 COPY pyproject.toml ./
 COPY src ./src
-RUN python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+ARG INSTALL_EXTRAS=dev
+RUN python -m pip install --upgrade pip && python -m pip install -e ".[${INSTALL_EXTRAS}]"
 
 EXPOSE 8000
 

@@ -51,14 +51,21 @@ def fmt(value: float) -> str:
     return f"{value:.4f}"
 
 
-def main() -> None:
-    with RESULTS.open("r", encoding="utf-8-sig", newline="") as handle:
+def main(
+    *,
+    results_csv: Path = RESULTS,
+    summary_json: Path = SUMMARY,
+    output_dir: Path = OUT,
+    write_legacy_report: bool = True,
+) -> list[dict[str, float | int | str]]:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with results_csv.open("r", encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
     labels = [int(row["unsafe_truth"]) for row in rows]
     baseline = [float(row["baseline_p_safe"]) for row in rows]
     two_stage = [float(row["two_stage_p_safe"]) for row in rows]
 
-    summary = json.loads(SUMMARY.read_text(encoding="utf-8"))["route_A_safety_validation"]
+    summary = json.loads(summary_json.read_text(encoding="utf-8"))["route_A_safety_validation"]
     auc_constant = {
         "baseline_auroc": float(summary["Li_UQ_Baseline"]["auroc"]),
         "two_stage_auroc": float(summary["Two_Stage"]["auroc"]),
@@ -99,7 +106,9 @@ def main() -> None:
         )
 
     fieldnames = list(output_rows[0].keys())
-    with CSV_OUT.open("w", encoding="utf-8", newline="") as handle:
+    csv_out = output_dir / CSV_OUT.name
+    md_out = output_dir / MD_OUT.name
+    with csv_out.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(output_rows)
@@ -146,9 +155,11 @@ def main() -> None:
         "本分析只改門檻，不改 observation、action、topology、calibration、M7 truth 或任何 score 計算；因此可用來判斷結論是否依賴單一 0.95 operating point。",
         "",
     ]
-    MD_OUT.write_text("\n".join(lines), encoding="utf-8")
-    print(f"Wrote {CSV_OUT}")
-    print(f"Wrote {MD_OUT}")
+    md_out.write_text("\n".join(lines), encoding="utf-8")
+    if write_legacy_report:
+        print(f"Wrote {csv_out}")
+        print(f"Wrote {md_out}")
+    return output_rows
 
 
 if __name__ == "__main__":

@@ -227,7 +227,7 @@ def aggregate_calibration(per_seed: list[dict[str, Any]]) -> list[dict[str, Any]
     return result
 
 
-def plot_results(summary: dict[str, Any]) -> None:
+def plot_results(summary: dict[str, Any], output_dir: Path) -> None:
     aggregate_rows = summary["aggregate_across_seeds"]
     k = np.asarray([row["sample_count"] for row in aggregate_rows], dtype=float)
     two_cal = summary["two_stage_calibration"]
@@ -291,7 +291,7 @@ def plot_results(summary: dict[str, Any]) -> None:
     ax.legend(fontsize=9)
 
     fig.suptitle("C4-v8 Route A: probability calibration and estimator efficiency", fontsize=16, fontweight="bold")
-    fig.savefig(OUT / "route_a_calibration_efficiency.png", dpi=220, bbox_inches="tight")
+    fig.savefig(output_dir / "route_a_calibration_efficiency.png", dpi=220, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -371,9 +371,15 @@ def render_report(summary: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main() -> dict[str, Any]:
-    OUT.mkdir(parents=True, exist_ok=True)
-    rows, context = conv.load_common_rows()
+def main(
+    *,
+    li_root: Path = conv.LI_ROOT,
+    common_csv: Path = conv.COMMON_CSV,
+    output_dir: Path = OUT,
+    write_legacy_report: bool = True,
+) -> dict[str, Any]:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    rows, context = conv.load_common_rows(li_root, common_csv)
     labels = [int(row["unsafe_truth"]) for row in rows]
     analytic_scores = [float(row["two_stage_unsafe_score"]) for row in rows]
     analytic = np.asarray(analytic_scores, dtype=float)
@@ -428,25 +434,25 @@ def main() -> dict[str, Any]:
         "claim_scope": "probability calibration against held-out binary outcomes plus implementation-dependent estimator efficiency",
     }
 
-    (OUT / "c4_v8_route_a_calibration_efficiency_summary.json").write_text(
+    (output_dir / "c4_v8_route_a_calibration_efficiency_summary.json").write_text(
         json.dumps(json_safe(summary), ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    with (OUT / "c4_v8_route_a_calibration_by_k.csv").open("w", encoding="utf-8", newline="") as handle:
+    with (output_dir / "c4_v8_route_a_calibration_by_k.csv").open("w", encoding="utf-8", newline="") as handle:
         fields = ["root_seed", "sample_count", "brier_score", "log_loss", "ece_equal_width_10", "mean_predicted_unsafe", "mae_to_analytic", "rmse_to_analytic", "bias_to_analytic"]
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         writer.writerows(per_seed)
-    with (OUT / "c4_v8_route_a_runtime_by_k.csv").open("w", encoding="utf-8", newline="") as handle:
+    with (output_dir / "c4_v8_route_a_runtime_by_k.csv").open("w", encoding="utf-8", newline="") as handle:
         fields = ["sample_count", "possible_world_validations_per_repeat", "median_total_seconds", "median_ms_per_case", "two_stage_median_total_seconds", "two_stage_median_ms_per_case", "wall_clock_speedup_baseline_over_two_stage"]
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         for row in runtime["baseline_by_k"]:
             writer.writerow({field: row[field] for field in fields})
-    plot_results(summary)
-    report = render_report(summary)
-    (OUT / "c4_v8_route_a_calibration_efficiency_report.md").write_text(report, encoding="utf-8")
-    (ROOT / "C4_v8_RouteA_機率校準與計算效率補強.md").write_text(report, encoding="utf-8")
-    print(json.dumps({"status": "SUCCEEDED", "case_count": len(rows), "runtime_cases": runtime["selection"]["cases"], "output": str(OUT)}, ensure_ascii=False))
+    plot_results(summary, output_dir)
+    if write_legacy_report:
+        report = render_report(summary)
+        (output_dir / "c4_v8_route_a_calibration_efficiency_report.md").write_text(report, encoding="utf-8")
+    print(json.dumps({"status": "SUCCEEDED", "case_count": len(rows), "runtime_cases": runtime["selection"]["cases"], "output": str(output_dir)}, ensure_ascii=False))
     return summary
 
 

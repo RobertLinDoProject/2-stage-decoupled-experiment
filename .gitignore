@@ -72,6 +72,7 @@ Thumbs.db
 /deliverables/
 /TMM_*/
 /storage/validation/**
+/storage/paper_runs/
 /experiments/exploration/
 /experiments/protocols/
 /experiments/exp_a/*

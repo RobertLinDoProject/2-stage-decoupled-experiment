@@ -482,7 +482,7 @@ def markdown_table(route: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def write_report(summary: dict[str, Any]) -> str:
+def write_report(summary: dict[str, Any], output_dir: Path) -> str:
     route_a = summary["route_A_safety_validation"]
     route_b = summary["route_B_fault_attribution"]
     delta = route_a["paired_delta_TwoStage_minus_Baseline"]
@@ -568,18 +568,24 @@ Route B 取自既有 108,000 筆受控介入結果中的 37,433 筆真實 failur
 - `experiments/exp_a/c4_rule_based_architecture_isolation/outputs/c4_v8_real_results.csv`
 - `experiments/exp_a/c4_rule_based_architecture_isolation/outputs/c4_v8_real_summary.json`
 """
-    (OUT / "c4_v8_real_report.md").write_text(report, encoding="utf-8")
-    (ROOT / "C4_v8_原專案資料_Baseline_vs_TwoStage_實驗設計與結果.md").write_text(
-        report, encoding="utf-8"
-    )
+    (output_dir / "c4_v8_real_report.md").write_text(report, encoding="utf-8")
     return report
 
 
-def main() -> dict[str, Any]:
-    OUT.mkdir(parents=True, exist_ok=True)
-    inputs = load_json(LI_ROOT / "inputs.json")
-    split = load_json(LI_ROOT / "split_manifest.json")
-    formal = load_json(FAULT_JSON)
+def main(
+    *,
+    source_root: Path = RUN_ROOT,
+    li_job_id: str = LI_JOB_ID,
+    fault_evaluation: Path = FAULT_JSON,
+    common_csv: Path = COMMON_CSV,
+    output_dir: Path = OUT,
+    write_legacy_report: bool = True,
+) -> dict[str, Any]:
+    li_root = source_root / "li_baseline" / li_job_id
+    output_dir.mkdir(parents=True, exist_ok=True)
+    inputs = load_json(li_root / "inputs.json")
+    split = load_json(li_root / "split_manifest.json")
+    formal = load_json(fault_evaluation)
     schedule = {case["source_trial_id"]: case for case in inputs["schedule"]}
 
     assignments = split["assignments"]
@@ -593,7 +599,7 @@ def main() -> dict[str, Any]:
     observation_matches = 0
     action_matches = 0
     static_matches = 0
-    with COMMON_CSV.open("r", encoding="utf-8-sig", newline="") as handle:
+    with common_csv.open("r", encoding="utf-8-sig", newline="") as handle:
         for source in csv.DictReader(handle):
             case = schedule[source["source_trial_id"]]
             scenario = inputs["scenarios"][case["scenario_id"]]
@@ -712,7 +718,7 @@ def main() -> dict[str, Any]:
 
     source_verification: dict[str, Any] = {}
     for relative, expected in inputs["source_checksums"].items():
-        path = RUN_ROOT / relative
+        path = source_root / relative
         source_verification[relative] = {
             "exists": path.is_file(),
             "expected": expected,
@@ -724,10 +730,10 @@ def main() -> dict[str, Any]:
     summary = {
         "experiment": "C4-v8-real-artifacts",
         "status": "SUCCEEDED",
-        "source_run_id": RUN_ID,
-        "li_baseline_job_id": LI_JOB_ID,
-        "fault_attribution_job_id": FAULT_JOB_ID,
-        "fault_attribution_revision": FAULT_REVISION,
+        "source_run_id": source_root.name,
+        "li_baseline_job_id": li_job_id,
+        "fault_attribution_job_id": formal["job_id"],
+        "fault_attribution_revision": fault_evaluation.parent.name,
         "route_A_safety_validation": route_a,
         "route_B_fault_attribution": route_b_summary(formal),
         "integrity": {
@@ -740,8 +746,8 @@ def main() -> dict[str, Any]:
             "split_overlap_count": len(overlap),
             "excluded_incomplete_original_candidates": len(inputs["schedule"]) - len(rows),
             "source_verification": source_verification,
-            "common_bridge_sha256": sha256_file(COMMON_CSV),
-            "fault_evaluation_sha256": sha256_file(FAULT_JSON),
+            "common_bridge_sha256": sha256_file(common_csv),
+            "fault_evaluation_sha256": sha256_file(fault_evaluation),
         },
         "information_policy": {
             "prediction_inputs": [
@@ -764,16 +770,17 @@ def main() -> dict[str, Any]:
     summary = json_safe(summary)
 
     result_fields = list(rows[0])
-    with (OUT / "c4_v8_real_results.csv").open(
+    with (output_dir / "c4_v8_real_results.csv").open(
         "w", encoding="utf-8-sig", newline=""
     ) as handle:
         writer = csv.DictWriter(handle, fieldnames=result_fields)
         writer.writeheader()
         writer.writerows(rows)
-    (OUT / "c4_v8_real_summary.json").write_text(
+    (output_dir / "c4_v8_real_summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
     )
-    write_report(summary)
+    if write_legacy_report:
+        write_report(summary, output_dir)
     return summary
 
 

@@ -1,0 +1,19 @@
+services:
+  reproduce:
+    build:
+      context: ./backend
+      args:
+        INSTALL_EXTRAS: paper
+    working_dir: /repo
+    entrypoint: ["python", "/repo/experiments/paper_reproduction/run.py"]
+    environment:
+      PAPER_OLLAMA_URL: ${PAPER_OLLAMA_URL:-http://host.docker.internal:11434/api/chat}
+      MPLCONFIGDIR: /tmp/matplotlib
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./experiments:/repo/experiments:ro
+      - ./scripts:/repo/scripts:ro
+      - ./data:/repo/data:ro
+      - ./configs:/repo/configs:ro
+      - ./storage:/repo/storage

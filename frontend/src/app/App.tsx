@@ -1,3 +1,4 @@
+import { getLanguage, tr } from "../i18n";
 import DownloadIcon from "@mui/icons-material/Download";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import HistoryIcon from "@mui/icons-material/History";
@@ -594,7 +595,7 @@ function runStatusLabel(status: string): string {
     CANCELLED: "已取消",
     INTERRUPTED_RESUMABLE: "執行中斷，可恢復"
   };
-  return labels[status] ?? status;
+  return tr(labels[status] ?? status);
 }
 
 function runStatusSeverity(status: string): "info" | "success" | "warning" | "error" {
@@ -1170,7 +1171,7 @@ export function App() {
   );
   const paperTitle = paperHasSingleCondition
     ? `${paperTopologyOptions.find((item) => item.id === paperTopologyId)?.name ?? paperTopologyId} × ${paperModelOptions.find((item) => item.model_id === paperModelId)?.model_name ?? paperModelId} × ${paperRegime}`
-    : "多重條件";
+    : tr("多重條件");
   const visiblePaperColumnDefinitions = paperColumnDefinitions.filter((column) => paperVisibleColumns.includes(column.id));
   const paperColumnCount = 7 + visiblePaperColumnDefinitions.length;
   const baselineDecisionInterfaceOptions = [
@@ -1484,8 +1485,9 @@ export function App() {
                 <Typography variant="h4" component="h1">Decoupled 2-Stage Experiment</Typography>
               </Stack>
               <Typography color="text.secondary">
-                選擇實驗條件後執行；完成的 Run 可從 Run history 重新開啟。
-              </Typography>
+                {tr("選擇實驗條件後執行；完成的 Run 可從 Run history 重新開啟。") + " "}</Typography>
+              <Button component="a" href="/paper-results" variant="outlined" size="small" sx={{ alignSelf: "flex-start" }}>
+                {tr("開啟 Paper Results") + " "}</Button>
             </Stack>
           </Box>
 
@@ -1498,13 +1500,12 @@ export function App() {
                     <Box>
                       <Typography variant="subtitle1" fontWeight={700}>Run history</Typography>
                       <Typography variant="body2" color="text.secondary">
-                        選取已完成的實驗結果，直接查看表格，不會重新執行。
-                      </Typography>
+                        {tr("選取已完成的實驗結果，直接查看表格，不會重新執行。") + " "}</Typography>
                     </Box>
                   </Stack>
                   <IconButton
-                    aria-label="重新整理 Run history"
-                    title="重新整理 Run history"
+                    aria-label={tr("重新整理 Run history")}
+                    title={tr("重新整理 Run history")}
                     onClick={() => void loadRunHistory()}
                     disabled={historyLoading || loading}
                     size="small"
@@ -1513,14 +1514,14 @@ export function App() {
                   </IconButton>
                 </Stack>
                 <FormControl fullWidth size="small" className="run-history-select" disabled={historyLoading || loading || completedHistory.length === 0}>
-                  <InputLabel id="run-history-label">選擇歷史 Run</InputLabel>
+                  <InputLabel id="run-history-label">{tr("選擇歷史 Run")}</InputLabel>
                   <Select
                     labelId="run-history-label"
-                    label="選擇歷史 Run"
+                    label={tr("選擇歷史 Run")}
                     value={selectedHistoryRunId}
                     onChange={(event) => void loadHistoricalRun(event.target.value)}
                   >
-                    <MenuItem value=""><em>請選擇已完成的 Run</em></MenuItem>
+                    <MenuItem value=""><em>{tr("請選擇已完成的 Run")}</em></MenuItem>
                     {completedHistory.map((item) => (
                       <MenuItem key={item.run_id} value={item.run_id}>
                         <Box className="run-history-option">
@@ -1533,24 +1534,20 @@ export function App() {
                 </FormControl>
                 {run?.status === "SUCCEEDED" && (
                   <Alert severity="success" icon={<ScienceIcon />} className="run-history-attention">
-                    此 Run 已完成，可在下方「實驗參數」區按鈕開啟獨立的故障歸因實驗頁面。
-                  </Alert>
+                    {tr("此 Run 已完成，可在下方「實驗參數」區按鈕開啟獨立的故障歸因實驗頁面。") + " "}</Alert>
                 )}
                 {!run && completedHistory.length > 0 && (
                   <Alert severity="info" icon={<ScienceIcon />} className="run-history-attention">
-                    請先選擇一個已完成的歷史 Run；載入後可從「實驗參數」區開啟故障歸因實驗。
-                  </Alert>
+                    {tr("請先選擇一個已完成的歷史 Run；載入後可從「實驗參數」區開啟故障歸因實驗。") + " "}</Alert>
                 )}
                 {run?.status === "PARTIAL_QUOTA_EXHAUSTED" && (
                   <Alert severity="warning" icon={<ScienceIcon />} className="run-history-attention">
-                    目前 Run 只有部分完成。故障歸因實驗只接受完整成功的 Run（SUCCEEDED），請選擇其他已完成 Run 或先 Resume。
-                  </Alert>
+                    {tr("目前 Run 只有部分完成。故障歸因實驗只接受完整成功的 Run（SUCCEEDED），請選擇其他已完成 Run 或先 Resume。") + " "}</Alert>
                 )}
                 {historyLoading && <LinearProgress className="run-history-progress" />}
                 {!historyLoading && completedHistory.length === 0 && (
                   <Typography variant="body2" color="text.secondary" className="run-history-empty">
-                    尚無可載入的成功 Run；完成一次實驗後，結果會出現在這裡。
-                  </Typography>
+                    {tr("尚無可載入的成功 Run；完成一次實驗後，結果會出現在這裡。") + " "}</Typography>
                 )}
                 {historyAttentionRuns
                   .filter((item) => !runProgress || runProgress.run_id !== item.run_id)
@@ -1558,7 +1555,7 @@ export function App() {
                     <Alert key={item.run_id} severity={runStatusSeverity(item.status)} className="run-history-attention">
                       <Stack spacing={0.75}>
                         <Typography variant="body2">
-                          <strong>{runStatusLabel(item.status)}</strong> · {item.run_id} · 階段 {item.stage_id ?? "queued"}
+                          <strong>{runStatusLabel(item.status)}</strong> · {item.run_id} {tr("· 階段") + " "}{item.stage_id ?? "queued"}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
                           {item.message ?? "尚未取得詳細狀態"}
@@ -1571,8 +1568,7 @@ export function App() {
                             onClick={() => void resumeRun(item.run_id)}
                             disabled={loading}
                           >
-                            Resume 這個 Run
-                          </Button>
+                            {tr("Resume 這個 Run") + " "}</Button>
                         )}
                       </Stack>
                     </Alert>
@@ -1600,14 +1596,14 @@ export function App() {
                     onChange={(event) => setRuleSourceMode(event.target.value as typeof ruleSourceMode)}
                     disabled={loading}
                   >
-                    {ruleSourceModes.map((item) => <MenuItem key={item.id} value={item.id}>{item.label}</MenuItem>)}
+                    {ruleSourceModes.map((item) => <MenuItem key={item.id} value={item.id}>{tr(item.label)}</MenuItem>)}
                   </Select>
                 </FormControl>
                 <FormControl size="small" sx={{ minWidth: 230 }}>
-                  <InputLabel>決策</InputLabel>
+                  <InputLabel>{tr("決策")}</InputLabel>
                   <Select
                     multiple
-                    label="決策"
+                    label={tr("決策")}
                     value={selectedInterfaces}
                     onChange={(event) => setSelectedInterfaces(normalizeMultiSelectValue(event.target.value, ["rule_based", "gai"]))}
                     renderValue={(values) => values.length === 2 ? allFilter : values.map(displayDecisionInterface).join(", ")}
@@ -1616,13 +1612,13 @@ export function App() {
                     <MenuItem value={allFilter}><Checkbox checked={selectedInterfaces.length === 2} /><ListItemText primary="ALL" /></MenuItem>
                     <MenuItem value="rule_based">
                       <Checkbox checked={selectedInterfaces.includes("rule_based")} />
-                      <ListItemText primary="用 rule-based 做決策" />
+                      <ListItemText primary={tr("用 rule-based 做決策")} />
                     </MenuItem>
                     <MenuItem value="gai">
                       <Checkbox checked={selectedInterfaces.includes("gai")} />
                       <ListItemText
-                        primary="用 GAI 做決策"
-                        secondary="執行前會自動檢查 provider、model 與 budget"
+                        primary={tr("用 GAI 做決策")}
+                        secondary={tr("執行前會自動檢查 provider、model 與 budget")}
                       />
                     </MenuItem>
                   </Select>
@@ -1655,7 +1651,7 @@ export function App() {
                     {topologies.map((item) => (
                       <MenuItem key={item.id} value={item.id}>
                         <Checkbox checked={selectedTopologyIds.includes(item.id)} />
-                        <ListItemText primary={item.name} />
+                        <ListItemText primary={tr(item.name)} />
                       </MenuItem>
                     ))}
                   </Select>
@@ -1674,7 +1670,7 @@ export function App() {
                     {models.map((item) => (
                       <MenuItem key={item.model_id} value={item.model_id}>
                         <Checkbox checked={selectedModelIds.includes(item.model_id)} />
-                        <ListItemText primary={item.model_name} secondary={item.paradigm} />
+                        <ListItemText primary={tr(item.model_name)} secondary={tr(item.paradigm)} />
                       </MenuItem>
                     ))}
                   </Select>
@@ -1705,7 +1701,7 @@ export function App() {
                   onChange={(event) => setRootSeed(Number(event.target.value))}
                   size="small"
                   InputProps={{
-                    endAdornment: <ParameterHint label="root seed" text="固定情境生成與 residual 抽樣的亂數起點。相同資料、設定與 seed 會重現相同結果；改 seed 是換一組可重現樣本，不是提高模型效能。" />
+                    endAdornment: <ParameterHint label="root seed" text={tr("固定情境生成與 residual 抽樣的亂數起點。相同資料、設定與 seed 會重現相同結果；改 seed 是換一組可重現樣本，不是提高模型效能。")} />
                   }}
                 />
                 <TextField
@@ -1716,7 +1712,7 @@ export function App() {
                   size="small"
                   inputProps={{ min: 1, max: 500 }}
                   InputProps={{
-                    endAdornment: <ParameterHint label="trials / condition" text="每個 topology、model、regime 的 ideal/deployment 配對次數。提高數值可讓平均指標更穩定，但執行時間與記憶體使用量會近似線性增加。" />
+                    endAdornment: <ParameterHint label="trials / condition" text={tr("每個 topology、model、regime 的 ideal/deployment 配對次數。提高數值可讓平均指標更穩定，但執行時間與記憶體使用量會近似線性增加。")} />
                   }}
                 />
                 <TextField
@@ -1727,7 +1723,7 @@ export function App() {
                   size="small"
                   inputProps={{ min: 1, max: 300 }}
                   InputProps={{
-                    endAdornment: <ParameterHint label="scenarios / regime" text="每個 topology 與密度區間建立的不同 ground-truth 人群分布數。它增加空間情境多樣性；每個 trial 仍會各自抽取 residual。" />
+                    endAdornment: <ParameterHint label="scenarios / regime" text={tr("每個 topology 與密度區間建立的不同 ground-truth 人群分布數。它增加空間情境多樣性；每個 trial 仍會各自抽取 residual。")} />
                   }}
                 />
                 <TextField
@@ -1737,19 +1733,17 @@ export function App() {
                   onChange={(event) => setRiskFBeta(Number(event.target.value))}
                   size="small"
                   inputProps={{ min: 0.01, step: 0.1 }}
-                  helperText="β > 1 時較重視 Recall"
+                  helperText={tr("β > 1 時較重視 Recall")}
                   InputProps={{
-                    endAdornment: <ParameterHint label="Risk Consistency β" text="Risk Consistency 使用 F-beta。β 大於 1 時較重視避免漏掉真正高風險來源；β 小於 1 時較重視避免誤報。每次調整都會建立新的 run。" />
+                    endAdornment: <ParameterHint label="Risk Consistency β" text={tr("Risk Consistency 使用 F-beta。β 大於 1 時較重視避免漏掉真正高風險來源；β 小於 1 時較重視避免誤報。每次調整都會建立新的 run。")} />
                   }}
                 />
               </Box>
               <Stack className="run-action-row" direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                 <Button variant="contained" size="large" startIcon={<PlayArrowIcon />} onClick={submitRun} disabled={loading}>
-                  執行實驗
-                </Button>
+                  {tr("執行實驗") + " "}</Button>
                 <Button variant="outlined" size="large" startIcon={<RefreshIcon />} onClick={loadMetadata} disabled={loading}>
-                  重新整理
-                </Button>
+                  {tr("重新整理") + " "}</Button>
                 <Button
                   component="a"
                   href={run?.status === "SUCCEEDED" ? `/fault-attribution?run_id=${encodeURIComponent(run.run_id)}` : undefined}
@@ -1759,29 +1753,26 @@ export function App() {
                   startIcon={<ScienceIcon />}
                   disabled={run?.status !== "SUCCEEDED" || loading}
                 >
-                  開啟故障歸因實驗
-                </Button>
+                  {tr("開啟故障歸因實驗") + " "}</Button>
                 {runProgress && isActiveRunStatus(runProgress.status) && <Button variant="outlined" color="warning" size="large" startIcon={<StopCircleIcon />} onClick={() => void cancelActiveRun()} disabled={runProgress.status === "CANCEL_REQUESTED"}>
-                  取消背景 Run
-                </Button>}
+                  {tr("取消背景 Run") + " "}</Button>}
               </Stack>
               <Typography variant="caption" color="text.secondary">
-                故障歸因會在獨立路徑執行與呈現；需先選取完整成功的歷史 Run。原主實驗結果保留。
-              </Typography>
+                {tr("故障歸因會在獨立路徑執行與呈現；需先選取完整成功的歷史 Run。原主實驗結果保留。") + " "}</Typography>
               {loading && <LinearProgress />}
               {runProgress && (
                 <Alert severity={runStatusSeverity(runProgress.status)} className="run-status-alert" aria-live="polite">
-                  <Typography variant="body2"><strong>Run 狀態：{runStatusLabel(runProgress.status)}</strong> · 階段 {runProgress.stage_id ?? "queued"}</Typography>
+                  <Typography variant="body2"><strong>{tr("Run 狀態：")}{runStatusLabel(runProgress.status)}</strong> {tr("· 階段") + " "}{runProgress.stage_id ?? "queued"}</Typography>
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }} justifyContent="space-between">
                     <Typography variant="body2">
                       {runProgress.message ?? "等待執行"}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">run_id: {runProgress.run_id}</Typography>
-                    {runProgress.updated_at && <Typography variant="caption" color="text.secondary">最後更新：{formatRunDate(runProgress.updated_at)}</Typography>}
+                    {runProgress.updated_at && <Typography variant="caption" color="text.secondary">{tr("最後更新：")}{formatRunDate(runProgress.updated_at)}</Typography>}
                   </Stack>
                   {isActiveRunStatus(runProgress.status) && <>
                     <LinearProgress color={runProgress.status === "MONITORING_RETRY" ? "warning" : "primary"} />
-                    <Typography variant="caption" color="text.secondary">此頁面會持續監看；即使暫時失去 API 連線，也會自動重試，不代表實驗已停止。</Typography>
+                    <Typography variant="caption" color="text.secondary">{tr("此頁面會持續監看；即使暫時失去 API 連線，也會自動重試，不代表實驗已停止。")}</Typography>
                   </>}
                   {runProgress.status === "PARTIAL_QUOTA_EXHAUSTED" && (
                     <Button
@@ -1791,8 +1782,7 @@ export function App() {
                       onClick={() => void resumeRun(runProgress.run_id)}
                       disabled={loading}
                     >
-                      額度恢復後 Resume 未完成部分
-                    </Button>
+                      {tr("額度恢復後 Resume 未完成部分") + " "}</Button>
                   )}
                 </Alert>
               )}
@@ -1809,7 +1799,7 @@ export function App() {
               {error && (
                 <Alert severity="error">
                   <Stack spacing={0.75}>
-                    <Typography variant="body2">{error}</Typography>
+                    <Typography variant="body2">{tr(error)}</Typography>
                     {failureRun?.run_id && failureRun.failure_details?.report && (
                       <Button
                         variant="outlined"
@@ -1817,30 +1807,30 @@ export function App() {
                         startIcon={<DownloadIcon />}
                         href={`${API_BASE}/decoupled-2-stage-experiment/runs/${failureRun.run_id}/files/${failureRun.failure_details.report}`}
                       >
-                        下載 failure diagnostics
-                      </Button>
+                        {tr("下載 failure diagnostics") + " "}</Button>
                     )}
                     {failureRun?.run_id && ["FAILED", "CANCELLED", "INTERRUPTED_RESUMABLE", "PARTIAL_QUOTA_EXHAUSTED"].includes(failureRun.status ?? "") && (
                       <Button variant="outlined" size="small" startIcon={<RefreshIcon />} onClick={() => void resumeRun(failureRun.run_id!)} disabled={loading}>
-                        以相同設定 Resume
-                      </Button>
+                        {tr("以相同設定 Resume") + " "}</Button>
                     )}
                   </Stack>
                 </Alert>
               )}
               {configurationCount > 0 && (
                 <Typography className="run-scale" variant="body2" color="text.secondary">
-                   本次設定：{configurationCount} 個 topology/model 組合 × {regimes.length} 個密度區間 × {displayedTrialCount} 組配對；{isRuleSourceComparison ? "人工與 AI 規則來源共用 scenario／observation，Paper View 展開八組比較。" : `${pairedTrialCount.toLocaleString()} 組 ideal/deployment 比較。`}
+                   {tr("本次設定：")}{configurationCount} {tr("個 topology/model 組合 ×") + " "}{regimes.length} {tr("個密度區間 ×") + " "}{displayedTrialCount} {tr("組配對；")}{isRuleSourceComparison
+                     ? getLanguage() === "en" ? "Human and AI rule sources share scenarios/observations; Paper View expands eight comparisons." : "人工與 AI 規則來源共用 scenario／observation，Paper View 展開八組比較。"
+                     : getLanguage() === "en" ? `${pairedTrialCount.toLocaleString()} ideal/deployment comparisons.` : `${pairedTrialCount.toLocaleString()} 組 ideal/deployment 比較。`}
                 </Typography>
               )}
               <details className="parameter-guide">
-                <summary>實驗參數說明</summary>
+                <summary>{tr("實驗參數說明")}</summary>
                 <Stack className="parameter-guide-content" spacing={1.25}>
-                  <Typography variant="body2"><strong>root seed：</strong>固定 M4 情境與 M5 residual 抽樣；相同 seed 可重現結果。</Typography>
-                  <Typography variant="body2"><strong>trials / condition：</strong>每個 topology × model × regime 的配對重複次數。數值越大，平均結果越穩定，但執行成本越高。</Typography>
-                  <Typography variant="body2"><strong>scenarios / regime：</strong>每個 topology × regime 的不同 GT 人群分布數。數值越大，空間情境覆蓋越廣；trial 會循環使用這些 scenarios 並重新抽樣 residual。</Typography>
-                  <Typography variant="body2"><strong>Risk Consistency β：</strong>控制 F-beta 對 Precision 與 Recall 的相對重視程度。調整 beta 會建立新 run，不會改寫既有結果。</Typography>
-                  <Typography variant="body2"><strong>Rule source set：</strong>可選比較全部、只跑人工規則或只跑 AI 生成規則。AI-only 仍由人工規則提供 M7 gold standard；兩種來源共用 scenario、residual sample 與 observation。</Typography>
+                  <Typography variant="body2"><strong>root seed：</strong>{tr("固定 M4 情境與 M5 residual 抽樣；相同 seed 可重現結果。")}</Typography>
+                  <Typography variant="body2"><strong>trials / condition：</strong>{tr("每個 topology × model × regime 的配對重複次數。數值越大，平均結果越穩定，但執行成本越高。")}</Typography>
+                  <Typography variant="body2"><strong>scenarios / regime：</strong>{tr("每個 topology × regime 的不同 GT 人群分布數。數值越大，空間情境覆蓋越廣；trial 會循環使用這些 scenarios 並重新抽樣 residual。")}</Typography>
+                  <Typography variant="body2"><strong>Risk Consistency β：</strong>{tr("控制 F-beta 對 Precision 與 Recall 的相對重視程度。調整 beta 會建立新 run，不會改寫既有結果。")}</Typography>
+                  <Typography variant="body2"><strong>Rule source set：</strong>{tr("可選比較全部、只跑人工規則或只跑 AI 生成規則。AI-only 仍由人工規則提供 M7 gold standard；兩種來源共用 scenario、residual sample 與 observation。")}</Typography>
                 </Stack>
               </details>
             </Stack>
@@ -1852,47 +1842,45 @@ export function App() {
                 <Box>
                   <Typography variant="h6">Ideal Baseline by Rule Source</Typography>
                   <Typography className="section-purpose" variant="body2">
-                    先確認規則本身的決策能力：假設人數辨識完全正確時，該規則能通過人工 M7 驗證的比例。
-                  </Typography>
+                    {tr("先確認規則本身的決策能力：假設人數辨識完全正確時，該規則能通過人工 M7 驗證的比例。") + " "}</Typography>
                 </Box>
-                <SectionHint label="Ideal Baseline by Rule Source 說明" text="人工規則與 AI 生成規則各自使用正確人數輸入產生 ideal baseline。兩者都由同一套人工 M7 gold-standard validator 驗證，但不可混為同一個 baseline。" />
+                <SectionHint label={tr("Ideal Baseline by Rule Source 說明")} text={tr("人工規則與 AI 生成規則各自使用正確人數輸入產生 ideal baseline。兩者都由同一套人工 M7 gold-standard validator 驗證，但不可混為同一個 baseline。")} />
               </Stack>
               <Box className="section-purpose-note">
-                <Typography variant="body2"><strong>怎麼看：</strong>每一格是 `R_ideal` 與實際 trial 數。新 Run 的 ideal decision 由規則來源 × topology × regime × trial 共用，不再因五個 perception model 重複執行；model 只在 deployment branch 影響 observation。</Typography>
+                <Typography variant="body2"><strong>{tr("怎麼看：")}</strong>{tr("每一格是 `R_ideal` 與實際 trial 數。新 Run 的 ideal decision 由規則來源 × topology × regime × trial 共用，不再因五個 perception model 重複執行；model 只在 deployment branch 影響 observation。")}</Typography>
               </Box>
               <Box className="baseline-decision-selector">
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }}>
                   <Box>
-                    <Typography variant="body2" fontWeight={700}>Ideal Baseline 的決策方式</Typography>
+                    <Typography variant="body2" fontWeight={700}>{tr("Ideal Baseline 的決策方式")}</Typography>
                     <Typography variant="caption" color="text.secondary">
-                      兩張規則來源矩陣會同步切換；這個選擇不會影響 Deployment Comparison Index、Selected Configuration Detail 或 Paper View。
-                    </Typography>
+                      {tr("兩張規則來源矩陣會同步切換；這個選擇不會影響 Deployment Comparison Index、Selected Configuration Detail 或 Paper View。") + " "}</Typography>
                   </Box>
                   <FormControl size="small" sx={{ minWidth: 220 }}>
-                    <InputLabel id="ideal-baseline-decision-label">決策方式</InputLabel>
+                    <InputLabel id="ideal-baseline-decision-label">{tr("決策方式")}</InputLabel>
                     <Select
                       labelId="ideal-baseline-decision-label"
                       value={idealBaselineDecisionInterface}
-                      label="決策方式"
+                      label={tr("決策方式")}
                       onChange={(event) => setIdealBaselineDecisionInterface(event.target.value)}
                     >
                       {baselineDecisionInterfaceOptions.map((item) => (
-                        <MenuItem key={item.id} value={item.id}>{item.label}</MenuItem>
+                        <MenuItem key={item.id} value={item.id}>{tr(item.label)}</MenuItem>
                       ))}
                     </Select>
                   </FormControl>
                 </Stack>
               </Box>
               <details className="result-guide">
-                <summary>Ideal Baseline by Rule Source 在看什麼？</summary>
+                <summary>{tr("Ideal Baseline by Rule Source 在看什麼？")}</summary>
                 <Stack className="result-guide-content" spacing={1.25}>
-                  <Typography variant="body2"><strong>輸入：</strong>w/o ideal 直接使用 scenario ground truth，不注入 Perception residual。</Typography>
-                  <Typography variant="body2"><strong>規則來源與決策方式：</strong>人工規則與 AI 生成規則各自保留；上方「決策方式」會同步切換兩張矩陣的 Rule-based 或 GAI 結果。</Typography>
-                  <Typography variant="body2"><strong>目前選擇：</strong>{baselineDecisionLabel}。兩種決策方式都由人工 M7 gold-standard validator 驗證。</Typography>
-                  <Typography variant="body2"><strong>注意：</strong>AI baseline 低於 1 代表規則本身已與人工驗證標準有差異，不能直接把後續 Delta R 解讀為 Perception 影響。</Typography>
-                  <Typography variant="body2"><strong>GAI 狀態：</strong>若 GAI 沒有 terminal result，顯示 `unavailable`；若已執行但輸出無效或無法完成分配，則保留正式 `R_ideal = 0`，不把兩者混為一談。</Typography>
-                  <Typography variant="body2"><strong>新 Run 的範圍：</strong>Ideal baseline 不含 perception model 維度；同一 rule source × topology × regime 只執行一個 ideal decision episode，M8 會在各 model paired row 重複引用這個共同值。</Typography>
-                  <Typography variant="body2"><strong>舊 Run：</strong>若是修改前產生的 Run，可能保留每個 model 各自的 GAI ideal 結果。數值不一致時顯示 `Baseline consistency error`，不平均、不改寫歷史資料，請到 Paper View 查看各 model 原始列。</Typography>
+                  <Typography variant="body2"><strong>{tr("輸入：")}</strong>{tr("w/o ideal 直接使用 scenario ground truth，不注入 Perception residual。")}</Typography>
+                  <Typography variant="body2"><strong>{tr("規則來源與決策方式：")}</strong>{tr("人工規則與 AI 生成規則各自保留；上方「決策方式」會同步切換兩張矩陣的 Rule-based 或 GAI 結果。")}</Typography>
+                  <Typography variant="body2"><strong>{tr("目前選擇：")}</strong>{baselineDecisionLabel}{tr("。兩種決策方式都由人工 M7 gold-standard validator 驗證。")}</Typography>
+                  <Typography variant="body2"><strong>{tr("注意：")}</strong>{tr("AI baseline 低於 1 代表規則本身已與人工驗證標準有差異，不能直接把後續 Delta R 解讀為 Perception 影響。")}</Typography>
+                  <Typography variant="body2"><strong>{tr("GAI 狀態：")}</strong>{tr("若 GAI 沒有 terminal result，顯示 `unavailable`；若已執行但輸出無效或無法完成分配，則保留正式 `R_ideal = 0`，不把兩者混為一談。")}</Typography>
+                  <Typography variant="body2"><strong>{tr("新 Run 的範圍：")}</strong>{tr("Ideal baseline 不含 perception model 維度；同一 rule source × topology × regime 只執行一個 ideal decision episode，M8 會在各 model paired row 重複引用這個共同值。")}</Typography>
+                  <Typography variant="body2"><strong>{tr("舊 Run：")}</strong>{tr("若是修改前產生的 Run，可能保留每個 model 各自的 GAI ideal 結果。數值不一致時顯示 `Baseline consistency error`，不平均、不改寫歷史資料，請到 Paper View 查看各 model 原始列。")}</Typography>
                 </Stack>
               </details>
               <Box className="baseline-comparison-grid">
@@ -1912,24 +1900,21 @@ export function App() {
                 ) : (
                   <Box className="baseline-source-panel baseline-source-unavailable">
                     <Typography variant="subtitle1">AI-generated Rule Ideal Baseline</Typography>
-                    <Typography variant="body2" color="text.secondary">目前 Run 沒有 AI rule source；請執行人工 + AI 生成規則比較 profile 後查看。</Typography>
+                    <Typography variant="body2" color="text.secondary">{tr("目前 Run 沒有 AI rule source；請執行人工 + AI 生成規則比較 profile 後查看。")}</Typography>
                   </Box>
                 )}
               </Box>
               {baselineIssues.length > 0 && (
                 <Alert className="section-alert" severity="error">
-                  Ideal baseline consistency error: {baselineIssues.join("；")} 的 model rows 有不同 R_ideal。這通常表示該 Run 產生於共用 ideal baseline 版本之前；不取平均，請到 Paper View 查看各 model 的原始 paired 結果。
-                </Alert>
+                  Ideal baseline consistency error: {baselineIssues.join("；")} {tr("的 model rows 有不同 R_ideal。這通常表示該 Run 產生於共用 ideal baseline 版本之前；不取平均，請到 Paper View 查看各 model 的原始 paired 結果。") + " "}</Alert>
               )}
               {baselineFailureWarnings.length > 0 && (
                 <Alert className="section-alert" severity="warning">
-                  Ideal baseline failed：{baselineFailureWarnings.join("；")} 的 R_ideal 為 0，請回到 M7 violation evidence；不要將其 Delta R 解讀為沒有 perception degradation。
-                </Alert>
+                  Ideal baseline failed：{baselineFailureWarnings.join("；")} {tr("的 R_ideal 為 0，請回到 M7 violation evidence；不要將其 Delta R 解讀為沒有 perception degradation。") + " "}</Alert>
               )}
               {baselinePartialWarnings.length > 0 && (
                 <Alert className="section-alert" severity="info">
-                  Ideal baseline is partial：{baselinePartialWarnings.join("；")} 的 R_ideal 未達 1，相關 Delta R 只能作為條件性比較。
-                </Alert>
+                  Ideal baseline is partial：{baselinePartialWarnings.join("；")} {tr("的 R_ideal 未達 1，相關 Delta R 只能作為條件性比較。") + " "}</Alert>
               )}
             </Box>
           )}
@@ -1940,10 +1925,9 @@ export function App() {
                 <Box>
                   <Typography variant="h6">Deployment Comparison Index</Typography>
                   <Typography className="section-purpose" variant="body2">
-                    再看含有 Perception 觀測誤差的人數輸入時，所選決策方式在不同模型與場域的部署結果。
-                  </Typography>
+                    {tr("再看含有 Perception 觀測誤差的人數輸入時，所選決策方式在不同模型與場域的部署結果。") + " "}</Typography>
                 </Box>
-                <SectionHint label="Deployment Comparison Index 說明" text="這是 deployment 快速選擇入口。可切換人工或 AI 生成規則，也可選擇用 rule-based 或 GAI 做決策；完整配對比較請看 Paper View。" />
+                <SectionHint label={tr("Deployment Comparison Index 說明")} text={tr("這是 deployment 快速選擇入口。可切換人工或 AI 生成規則，也可選擇用 rule-based 或 GAI 做決策；完整配對比較請看 Paper View。")} />
               </Stack>
               <Stack className="deployment-filters" direction="row" spacing={1}>
                 <FormControl size="small" sx={{ minWidth: 180 }} disabled={loading}>
@@ -1957,13 +1941,13 @@ export function App() {
                       setSelectedComparison({ ruleSourceId: nextSource, decisionInterface: deploymentDecisionInterface });
                     }}
                   >
-                    {deploymentRuleSourceOptions.map((item) => <MenuItem key={item.id} value={item.id}>{item.label}</MenuItem>)}
+                    {deploymentRuleSourceOptions.map((item) => <MenuItem key={item.id} value={item.id}>{tr(item.label)}</MenuItem>)}
                   </Select>
                 </FormControl>
                 <FormControl size="small" sx={{ minWidth: 190 }} disabled={!run || loading || deploymentDecisionInterfaceOptions.length === 0}>
-                  <InputLabel>決策</InputLabel>
+                  <InputLabel>{tr("決策")}</InputLabel>
                   <Select
-                    label="決策"
+                    label={tr("決策")}
                     value={deploymentDecisionInterface}
                     onChange={(event) => {
                       const nextInterface = event.target.value;
@@ -1971,7 +1955,7 @@ export function App() {
                       setSelectedComparison({ ruleSourceId: deploymentRuleSource, decisionInterface: nextInterface });
                     }}
                   >
-                    {deploymentDecisionInterfaceOptions.map((item) => <MenuItem key={item.id} value={item.id}>{item.label}</MenuItem>)}
+                    {deploymentDecisionInterfaceOptions.map((item) => <MenuItem key={item.id} value={item.id}>{tr(item.label)}</MenuItem>)}
                   </Select>
                 </FormControl>
                 <FormControl size="small" sx={{ minWidth: 150 }}>
@@ -1983,24 +1967,24 @@ export function App() {
                 <FormControl size="small" sx={{ minWidth: 190 }}>
                   <InputLabel>Metric</InputLabel>
                   <Select label="Metric" value={metric} onChange={(event) => setMetric(event.target.value)}>
-                    {metrics.map((item) => <MenuItem key={item.id} value={item.id}>{item.label}</MenuItem>)}
+                    {metrics.map((item) => <MenuItem key={item.id} value={item.id}>{tr(item.label)}</MenuItem>)}
                   </Select>
                 </FormControl>
               </Stack>
             </Stack>
             <Box className="section-purpose-note">
-              <Typography variant="body2"><strong>這張矩陣只做快速選擇：</strong>固定為 `w/ + deployment + {displayDecisionInterface(deploymentDecisionInterface)}`；點擊一格後，下方會同步顯示同一組條件的完整配對結果。</Typography>
+              <Typography variant="body2"><strong>{tr("這張矩陣只做快速選擇：")}</strong>{tr("固定為 `w/ + deployment +") + " "}{displayDecisionInterface(deploymentDecisionInterface)}{tr("`；點擊一格後，下方會同步顯示同一組條件的完整配對結果。")}</Typography>
             </Box>
             <details className="result-guide">
-              <summary>Deployment Comparison Index 說明</summary>
+              <summary>{tr("Deployment Comparison Index 說明")}</summary>
               <Stack className="result-guide-content" spacing={1.25}>
-                <Typography variant="body2"><strong>列與欄：</strong>每列是一個 Perception model，並標示 Detection 或 Density；每欄是一個正式 topology。</Typography>
-                <Typography variant="body2"><strong>固定範圍：</strong>每一格是目前 rule source 與所選決策方式的 <code>w/ + deployment</code> 結果，不是八組結果的總結。</Typography>
-                <Typography variant="body2"><strong>Rule Source：</strong>切換人工規則與 AI 生成規則；切換後矩陣、Selected Configuration Detail 與目前比較 context 會同步更新。</Typography>
-                <Typography variant="body2"><strong>決策：</strong>選擇用 rule-based 做決策或用 GAI 做決策；GAI 若 unavailable，矩陣保留 unavailable，不以 0 代替。</Typography>
-                <Typography variant="body2"><strong>Regime：</strong>切換 LOW、MEDIUM、HIGH 的 ground-truth density slice；不會改變已完成 run。</Typography>
-                <Typography variant="body2"><strong>Metric：</strong>預設先看 <code>R_deploy</code>；切換到 <code>Delta R</code> 時，請記得它是目前 rule source × model × topology × regime 的 paired 指標：<code>R_ideal - R_deploy</code>。</Typography>
-                <Typography variant="body2"><strong>點選格子：</strong>選取該 model × topology × regime，讓下方顯示目前規則來源的 Selected Configuration Detail。Paper View 有自己的 Topology × Model × Regime 選擇，不會被這張矩陣改變。</Typography>
+                <Typography variant="body2"><strong>{tr("列與欄：")}</strong>{tr("每列是一個 Perception model，並標示 Detection 或 Density；每欄是一個正式 topology。")}</Typography>
+                <Typography variant="body2"><strong>{tr("固定範圍：")}</strong>{tr("每一格是目前 rule source 與所選決策方式的") + " "}<code>w/ + deployment</code> {tr("結果，不是八組結果的總結。")}</Typography>
+                <Typography variant="body2"><strong>Rule Source：</strong>{tr("切換人工規則與 AI 生成規則；切換後矩陣、Selected Configuration Detail 與目前比較 context 會同步更新。")}</Typography>
+                <Typography variant="body2"><strong>{tr("決策：")}</strong>{tr("選擇用 rule-based 做決策或用 GAI 做決策；GAI 若 unavailable，矩陣保留 unavailable，不以 0 代替。")}</Typography>
+                <Typography variant="body2"><strong>Regime：</strong>{tr("切換 LOW、MEDIUM、HIGH 的 ground-truth density slice；不會改變已完成 run。")}</Typography>
+                <Typography variant="body2"><strong>Metric：</strong>{tr("預設先看") + " "}<code>R_deploy</code>{tr("；切換到") + " "}<code>Delta R</code> {tr("時，請記得它是目前 rule source × model × topology × regime 的 paired 指標：")}<code>R_ideal - R_deploy</code>。</Typography>
+                <Typography variant="body2"><strong>{tr("點選格子：")}</strong>{tr("選取該 model × topology × regime，讓下方顯示目前規則來源的 Selected Configuration Detail。Paper View 有自己的 Topology × Model × Regime 選擇，不會被這張矩陣改變。")}</Typography>
               </Stack>
             </details>
             <TableContainer className="matrix-table">
@@ -2008,14 +1992,14 @@ export function App() {
                 <TableHead>
                   <TableRow>
                     <TableCell>Model / Topology</TableCell>
-                    {topologies.map((topology) => <TableCell key={topology.id}>{topology.name}</TableCell>)}
+                    {topologies.map((topology) => <TableCell key={topology.id}>{tr(topology.name)}</TableCell>)}
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {models.map((model) => (
                     <TableRow key={model.model_id}>
                       <TableCell className="row-label">
-                        <strong>{model.model_name}</strong>
+                        <strong>{tr(model.model_name)}</strong>
                         <span>{model.paradigm}</span>
                       </TableCell>
                       {topologies.map((topology) => {
@@ -2067,12 +2051,11 @@ export function App() {
             <Box className="section selected-detail selected-detail-empty">
               <Typography variant="h6">Selected Configuration Detail</Typography>
               <Typography className="detail-intro" variant="body2">
-                請先在上方 Deployment Comparison Index 點選一個 model × topology × regime，這裡就會顯示該組條件的詳細結果。
-              </Typography>
+                {tr("請先在上方 Deployment Comparison Index 點選一個 model × topology × regime，這裡就會顯示該組條件的詳細結果。") + " "}</Typography>
               <Box className="selected-detail-empty-guide">
-                <Typography variant="body2"><strong>Reliability Comparison：</strong>比較正確人數輸入的 R_ideal、含 Perception 觀測的人數輸入的 R_deploy，以及兩者的 Delta R。</Typography>
-                <Typography variant="body2"><strong>Consistency：</strong>查看 M6 是否找對高風險來源，以及 action 是否符合合法性、優先順序與效率規則。</Typography>
-                <Typography variant="body2"><strong>Failure Breakdown：</strong>查看 M6 輸出／分配問題，以及 M7 判斷的規則、容量與拓撲違反。</Typography>
+                <Typography variant="body2"><strong>Reliability Comparison：</strong>{tr("比較正確人數輸入的 R_ideal、含 Perception 觀測的人數輸入的 R_deploy，以及兩者的 Delta R。")}</Typography>
+                <Typography variant="body2"><strong>Consistency：</strong>{tr("查看 M6 是否找對高風險來源，以及 action 是否符合合法性、優先順序與效率規則。")}</Typography>
+                <Typography variant="body2"><strong>Failure Breakdown：</strong>{tr("查看 M6 輸出／分配問題，以及 M7 判斷的規則、容量與拓撲違反。")}</Typography>
               </Box>
             </Box>
           )}
@@ -2083,14 +2066,13 @@ export function App() {
                 <Box>
                   <Stack direction="row" spacing={0.25} alignItems="center">
                     <Typography variant="h6">Selected Configuration Detail</Typography>
-                    <SectionHint label="Selected Configuration Detail 說明" text="這裡將你在 Deployment Comparison Index 矩陣選取的一個 topology × model × regime × rule source × 決策方式條件完整攤開，用來比較該配對的 ideal 與 deployment 可靠度，並看出一致性與失敗原因；不會重新計算任何結果。" />
+                    <SectionHint label={tr("Selected Configuration Detail 說明")} text={tr("這裡將你在 Deployment Comparison Index 矩陣選取的一個 topology × model × regime × rule source × 決策方式條件完整攤開，用來比較該配對的 ideal 與 deployment 可靠度，並看出一致性與失敗原因；不會重新計算任何結果。")} />
                   </Stack>
                   <Typography color="text.secondary">
                     {selectedTitle} × {selectedDeploymentRow?.rule_source_label ?? selectedIdealRow?.rule_source_label ?? displayRuleSource(selectedComparison.ruleSourceId)} × {displayDecisionInterface(selectedComparison.decisionInterface)}
                   </Typography>
                   <Typography className="detail-intro" variant="body2">
-                    這裡只回答目前這一組 topology、Perception model、density regime、規則來源與決策方式的結果；它用來看「決策是否通過驗證、為什麼失敗」，不代表整個 Run 的平均結果。
-                  </Typography>
+                    {tr("這裡只回答目前這一組 topology、Perception model、density regime、規則來源與決策方式的結果；它用來看「決策是否通過驗證、為什麼失敗」，不代表整個 Run 的平均結果。") + " "}</Typography>
                 </Box>
                 <Stack direction="row" spacing={1} alignItems="center">
                   <Button variant="outlined" size="small" startIcon={<ScienceIcon />} onClick={() => void openSelectedBoundaryDialog()}>
@@ -2102,29 +2084,28 @@ export function App() {
                 </Stack>
               </Stack>
               <Box className="selected-result-summary">
-                <Typography variant="body2" className="selected-result-summary-label">目前選取結果</Typography>
+                <Typography variant="body2" className="selected-result-summary-label">{tr("目前選取結果")}</Typography>
                 {selectedPairedReliability ? (
                   <Typography variant="body1">
-                    正確人數輸入 <strong>R_ideal = {formatMetric(selectedPairedReliability.rIdeal)}</strong>；含 Perception 觀測 <strong>R_deploy = {formatMetric(selectedPairedReliability.rDeploy)}</strong>；可靠度差異 <strong>Delta R = {formatMetric(selectedPairedReliability.deltaR)}</strong>。
+                    {tr("正確人數輸入") + " "}<strong>R_ideal = {formatMetric(selectedPairedReliability.rIdeal)}</strong>{tr("；含 Perception 觀測") + " "}<strong>R_deploy = {formatMetric(selectedPairedReliability.rDeploy)}</strong>{tr("；可靠度差異") + " "}<strong>Delta R = {formatMetric(selectedPairedReliability.deltaR)}</strong>。
                   </Typography>
                 ) : (
-                  <Typography variant="body1">目前尚未取得這組條件的完整 ideal / deployment 配對結果。</Typography>
+                  <Typography variant="body1">{tr("目前尚未取得這組條件的完整 ideal / deployment 配對結果。")}</Typography>
                 )}
               </Box>
               <details className="result-guide">
-                <summary>Selected Configuration Detail 在看什麼？</summary>
+                <summary>{tr("Selected Configuration Detail 在看什麼？")}</summary>
                 <Stack className="result-guide-content" spacing={1.25}>
-                  <Typography variant="body2">這裡只解讀目前選取的 topology × model × regime × 規則來源 × 決策方式，不會重新執行或計算結果。</Typography>
-                  <Typography variant="body2"><strong>Reliability Comparison：</strong>先看同一批 scenario/trial 在兩種人數輸入下是否通過 M7；<code>R_ideal</code> 使用正確的 scenario_gt，<code>R_deploy</code> 使用含 Perception 觀測誤差的人數，<code>Delta R</code> 是兩者的差距。</Typography>
-                  <Typography variant="body2"><strong>Consistency：</strong>再看 M6 是否找對高風險來源，以及產生的 action 是否符合優先順序與效率規則；這些是診斷指標，不會重新定義 <code>R_deploy</code>。</Typography>
-                  <Typography variant="body2"><strong>Failure Breakdown：</strong>最後看沒有通過時是哪一層出問題：M6 輸出、M6 可行性、M7 規則、容量或拓撲。</Typography>
-                  <Typography variant="body2"><strong>資料來源：</strong>數值直接來自 M8 canonical rows；單一 trial 的人流與 M7 evidence 請開啟 topology preview。</Typography>
+                  <Typography variant="body2">{tr("這裡只解讀目前選取的 topology × model × regime × 規則來源 × 決策方式，不會重新執行或計算結果。")}</Typography>
+                  <Typography variant="body2"><strong>Reliability Comparison：</strong>{tr("先看同一批 scenario/trial 在兩種人數輸入下是否通過 M7；")}<code>R_ideal</code> {tr("使用正確的 scenario_gt，")}<code>R_deploy</code> {tr("使用含 Perception 觀測誤差的人數，")}<code>Delta R</code> {tr("是兩者的差距。")}</Typography>
+                  <Typography variant="body2"><strong>Consistency：</strong>{tr("再看 M6 是否找對高風險來源，以及產生的 action 是否符合優先順序與效率規則；這些是診斷指標，不會重新定義") + " "}<code>R_deploy</code>。</Typography>
+                  <Typography variant="body2"><strong>Failure Breakdown：</strong>{tr("最後看沒有通過時是哪一層出問題：M6 輸出、M6 可行性、M7 規則、容量或拓撲。")}</Typography>
+                  <Typography variant="body2"><strong>{tr("資料來源：")}</strong>{tr("數值直接來自 M8 canonical rows；單一 trial 的人流與 M7 evidence 請開啟 topology preview。")}</Typography>
                 </Stack>
               </details>
               {metricIssues.length > 0 && (
                 <Alert className="section-alert" severity="error">
-                  Metric consistency error: {metricIssues.join(" ")}請檢查 M7 trial facts、M8 aggregation 或 metric policy version。
-                </Alert>
+                  Metric consistency error: {metricIssues.join(" ")}{tr("請檢查 M7 trial facts、M8 aggregation 或 metric policy version。") + " "}</Alert>
               )}
               {selectedPairedReliability?.error && (
                 <Alert className="section-alert" severity="error">
@@ -2134,35 +2115,30 @@ export function App() {
               {selectedPairedReliability?.interpretation.code === "IDEAL_BASELINE_FAILED" && (
                 <Alert className="section-alert" severity="warning">
                   <strong>Ideal baseline failed — Delta R has no interpretable headroom</strong><br />
-                  {selectedPairedReliability.interpretation.message} 這表示該 rule source 的 ideal branch 已失敗，因此不能用 Delta R 判斷 perception residual 的額外影響；請回到 M7 violation evidence 查看原因。
-                </Alert>
+                  {tr(selectedPairedReliability.interpretation.message)} {tr("這表示該 rule source 的 ideal branch 已失敗，因此不能用 Delta R 判斷 perception residual 的額外影響；請回到 M7 violation evidence 查看原因。") + " "}</Alert>
               )}
               {selectedPairedReliability?.interpretation.code === "IDEAL_BASELINE_PARTIAL" && (
                 <Alert className="section-alert" severity="warning">
                   <strong>Ideal baseline is partial</strong><br />
-                  R_ideal 未達 1.000；目前 Delta R 只能解讀為不完整 ideal baseline 上的條件性比較，不代表完整理想決策能力。
-                </Alert>
+                  {tr("R_ideal 未達 1.000；目前 Delta R 只能解讀為不完整 ideal baseline 上的條件性比較，不代表完整理想決策能力。") + " "}</Alert>
               )}
               {selectedComparison.decisionInterface === "gai" && run?.gai && (
                 <Alert className="section-alert" severity={run.gai.status === "configured" ? "info" : "warning"}>
-                  GAI status={displayGaiStatus(run.gai)}。M6 會以本地 Ollama 逐步產生 canonical action；每筆 action 都由 M6 contract 驗證，再交給獨立 M7。provider unavailable 不會填 0；已執行的 invalid_output／decision_infeasible 會以 valid=0 納入 M8，且不會以 Rule-based 結果替代。
-                  {run.artifacts.some((artifact) => artifact.path === "M6/gai_decision_trace.jsonl") && (
+                  GAI status={displayGaiStatus(run.gai)}{tr("。M6 會以本地 Ollama 逐步產生 canonical action；每筆 action 都由 M6 contract 驗證，再交給獨立 M7。provider unavailable 不會填 0；已執行的 invalid_output／decision_infeasible 會以 valid=0 納入 M8，且不會以 Rule-based 結果替代。") + " "}{run.artifacts.some((artifact) => artifact.path === "M6/gai_decision_trace.jsonl") && (
                     <Button
                       size="small"
                       startIcon={<DownloadIcon />}
                       href={`${API_BASE}/decoupled-2-stage-experiment/runs/${run.run_id}/files/M6/gai_decision_trace.jsonl`}
                     >
-                      下載 GAI trace
-                    </Button>
+                      {tr("下載 GAI trace") + " "}</Button>
                   )}
                 </Alert>
               )}
               {!selectedDeploymentRow || !selectedIdealRow ? (
-                <Alert className="section-alert" severity="warning">找不到所選 {displayRuleSource(selectedComparison.ruleSourceId)} + {displayDecisionInterface(selectedComparison.decisionInterface)} 的完整 ideal/deployment 配對資料。</Alert>
+                <Alert className="section-alert" severity="warning">{tr("找不到所選") + " "}{displayRuleSource(selectedComparison.ruleSourceId)} + {displayDecisionInterface(selectedComparison.decisionInterface)} {tr("的完整 ideal/deployment 配對資料。")}</Alert>
               ) : selectedDeploymentRow.availability === "unavailable" || selectedIdealRow.availability === "unavailable" ? (
                 <Alert className="section-alert" severity="info">
-                  {displayRuleSource(selectedComparison.ruleSourceId)} + {displayDecisionInterface(selectedComparison.decisionInterface)} 目前為 unavailable；這個介面尚未產生正式 M7/M8 metrics，不以 0 代替。
-                </Alert>
+                  {displayRuleSource(selectedComparison.ruleSourceId)} + {displayDecisionInterface(selectedComparison.decisionInterface)} {tr("目前為 unavailable；這個介面尚未產生正式 M7/M8 metrics，不以 0 代替。") + " "}</Alert>
               ) : (
                 <Stack className="detail-layout" spacing={2}>
                   {(selectedIdealRow.execution_outcome_status === "invalid_output"
@@ -2170,33 +2146,29 @@ export function App() {
                     || selectedIdealRow.execution_outcome_status === "decision_infeasible"
                     || selectedDeploymentRow.execution_outcome_status === "decision_infeasible") && (
                     <Alert className="section-alert" severity="warning">
-                      M6 terminal outcome：ideal={displayExecutionOutcome(selectedIdealRow.execution_outcome_status)}；deployment={displayExecutionOutcome(selectedDeploymentRow.execution_outcome_status)}。這是已執行介面的結果，會以 valid=0 納入 M8 denominator，不是 provider unavailable。
-                    </Alert>
+                      M6 terminal outcome：ideal={displayExecutionOutcome(selectedIdealRow.execution_outcome_status)}；deployment={displayExecutionOutcome(selectedDeploymentRow.execution_outcome_status)}{tr("。這是已執行介面的結果，會以 valid=0 納入 M8 denominator，不是 provider unavailable。") + " "}</Alert>
                   )}
                   <Box className="detail-group">
                     <Typography variant="subtitle2">Reliability Comparison</Typography>
                     <Typography className="detail-group-explanation" variant="body2">
-                      這一段回答「決策通過 M7 的比例有沒有因為 Perception 觀測而下降」。兩個分支使用同一組 scenario/trial；只比較 M6 看到的人數輸入不同所造成的結果。
-                    </Typography>
+                      {tr("這一段回答「決策通過 M7 的比例有沒有因為 Perception 觀測而下降」。兩個分支使用同一組 scenario/trial；只比較 M6 看到的人數輸入不同所造成的結果。") + " "}</Typography>
                     {selectedIdealRow.ideal_baseline_scope?.includes("model_id excluded") && (
                       <Typography className="detail-group-explanation" variant="body2">
-                        本次 <code>R_ideal</code> 是同一個 rule source × topology × regime × trial 的共用 ideal reference；Perception model 只影響 deployment branch 的 observation，不會另外產生五個 ideal baseline。
-                      </Typography>
+                        {tr("本次") + " "}<code>R_ideal</code> {tr("是同一個 rule source × topology × regime × trial 的共用 ideal reference；Perception model 只影響 deployment branch 的 observation，不會另外產生五個 ideal baseline。") + " "}</Typography>
                     )}
                     <Box className="detail-metric-grid">
                       <DetailMetric label="R_ideal" value={selectedIdealRow.r_ideal} note={`w/o · scenario_gt · M7 valid rate · n=${formatCount(selectedIdealRow.executed_trial_count)}`} />
                       <DetailMetric label="R_deploy" value={selectedDeploymentRow.r_deploy} note={`w/ · observed_population · M7 valid rate · n=${formatCount(selectedDeploymentRow.executed_trial_count)}`} />
-                      <DetailMetric label="Delta R" value={selectedDeploymentRow.delta_r} note="R_ideal − R_deploy；越大表示 deployment 相對理想輸入的可靠度落差越大。" />
+                      <DetailMetric label="Delta R" value={selectedDeploymentRow.delta_r} note={tr("R_ideal − R_deploy；越大表示 deployment 相對理想輸入的可靠度落差越大。")} />
                     </Box>
                   </Box>
                   <details className="detail-more">
-                    <summary>查看一致性與失敗細節</summary>
+                    <summary>{tr("查看一致性與失敗細節")}</summary>
                     <Stack spacing={2} className="detail-more-content">
                       <Box className="detail-group">
                         <Typography variant="subtitle2">Consistency</Typography>
                         <Typography className="detail-group-explanation" variant="body2">
-                          這一段回答「M6 是否找對該疏散的來源，以及 action 是否符合決策規則」。<strong>Risk Precision</strong> 是 M6 標為高風險的來源中真正高風險的比例；<strong>Risk Recall</strong> 是真正高風險來源中被 M6 找到的比例；<strong>β</strong> 是 Precision 與 Recall 的權重設定。<strong>Legality</strong> 看 action 是否合法，<strong>Priority</strong> 看是否依規則選擇較優先的目標，<strong>Economy</strong> 看是否避免不必要的分流。它們是 M6 品質的拆解，不能直接當成 M7 通過率。
-                        </Typography>
+                          {tr("這一段回答「M6 是否找對該疏散的來源，以及 action 是否符合決策規則」。")}<strong>Risk Precision</strong> {tr("是 M6 標為高風險的來源中真正高風險的比例；")}<strong>Risk Recall</strong> {tr("是真正高風險來源中被 M6 找到的比例；")}<strong>β</strong> {tr("是 Precision 與 Recall 的權重設定。")}<strong>Legality</strong> {tr("看 action 是否合法，")}<strong>Priority</strong> {tr("看是否依規則選擇較優先的目標，")}<strong>Economy</strong> {tr("看是否避免不必要的分流。它們是 M6 品質的拆解，不能直接當成 M7 通過率。") + " "}</Typography>
                         <Box className="detail-metric-grid">
                           <DetailMetric label="Risk Consistency" value={selectedDeploymentRow.risk_consistency} note={`真正高風險來源的命中綜合分數；Precision ${formatMetric(selectedDeploymentRow.risk_precision)} · Recall ${formatMetric(selectedDeploymentRow.risk_recall)} · β=${formatMetric(selectedDeploymentRow.risk_f_beta)}`} />
                           <DetailMetric label="Action Consistency" value={selectedDeploymentRow.action_consistency} note={`action 品質綜合分數；Legality ${formatMetric(selectedDeploymentRow.legality_score)} · Priority ${formatMetric(selectedDeploymentRow.priority_score)} · Economy ${formatMetric(selectedDeploymentRow.economy_score)}`} />
@@ -2205,12 +2177,11 @@ export function App() {
                       <Box className="detail-group">
                         <Typography variant="subtitle2">Failure Breakdown</Typography>
                         <Typography className="detail-group-explanation" variant="body2">
-                          這一段回答「沒有通過的原因是哪一類」。所有數值都是該類問題在 executed trials 中的比例；它們是問題定位資訊，不是額外加總成一個總分。
-                        </Typography>
+                          {tr("這一段回答「沒有通過的原因是哪一類」。所有數值都是該類問題在 executed trials 中的比例；它們是問題定位資訊，不是額外加總成一個總分。") + " "}</Typography>
                         <Box className="detail-metric-grid failure-grid">
                           <DetailMetric label="Invalid Output" value={selectedDeploymentRow.invalid_output_rate} note={`M6 輸出格式或 contract 不合格 · n=${formatCount(selectedDeploymentRow.executed_trial_count)}`} />
-                          <DetailMetric label="M6 Contract Violation" value={selectedDeploymentRow.m6_contract_violation_rate ?? null} note="action 欄位、source、target 或 count 不符合 M6 contract。" />
-                          <DetailMetric label="M6 Decision Infeasible" value={selectedDeploymentRow.m6_decision_infeasible_rate ?? null} note="M6 找不到合法 target，或無法完成要求的人流分配。" />
+                          <DetailMetric label="M6 Contract Violation" value={selectedDeploymentRow.m6_contract_violation_rate ?? null} note={tr("action 欄位、source、target 或 count 不符合 M6 contract。")} />
+                          <DetailMetric label="M6 Decision Infeasible" value={selectedDeploymentRow.m6_decision_infeasible_rate ?? null} note={tr("M6 找不到合法 target，或無法完成要求的人流分配。")} />
                           <DetailMetric label="Rule Violation" value={selectedDeploymentRow.rule_violation_rate} note={`M7 判斷 action 不符合場域規則 · n=${formatCount(selectedDeploymentRow.executed_trial_count)}`} />
                           <DetailMetric label="Capacity Violation" value={selectedDeploymentRow.capacity_violation_rate} note={`M7 判斷節點 post-population 超過 capacity · n=${formatCount(selectedDeploymentRow.executed_trial_count)}`} />
                           <DetailMetric label="Topology Violation" value={selectedDeploymentRow.topology_violation_rate} note={`M7 判斷 source → target 不符合 topology · n=${formatCount(selectedDeploymentRow.executed_trial_count)}`} />
@@ -2228,8 +2199,7 @@ export function App() {
               >
                 <summary>Perception Error Boundary</summary>
                 <Typography variant="body2" color="text.secondary" className="boundary-analysis-intro">
-                  這是針對目前 topology、model、regime、規則來源與決策方式的條件式敏感度分析。它使用正式 M5 residual 重播 M6/M7，不修改正式結果，也不是通用的模型 accuracy 門檻。
-                </Typography>
+                  {tr("這是針對目前 topology、model、regime、規則來源與決策方式的條件式敏感度分析。它使用正式 M5 residual 重播 M6/M7，不修改正式結果，也不是通用的模型 accuracy 門檻。") + " "}</Typography>
                 <BoundaryAnalysisContent
                   selection={boundarySelection}
                   payload={boundaryPayload}
@@ -2251,37 +2221,33 @@ export function App() {
             <Stack className="paper-header" spacing={1.5}>
               {run?.status === "PARTIAL_QUOTA_EXHAUSTED" && (
                 <Alert severity="warning">
-                  這是部分完成 Run：已完成的 ideal／deployment 配對會保留並顯示；額度耗盡後尚未執行的 trial 不會填成 0。恢復額度後可從 Run 狀態區 Resume。
-                </Alert>
+                  {tr("這是部分完成 Run：已完成的 ideal／deployment 配對會保留並顯示；額度耗盡後尚未執行的 trial 不會填成 0。恢復額度後可從 Run 狀態區 Resume。") + " "}</Alert>
               )}
               <Box className="paper-header-title">
                 <Typography variant="h6">Paper View</Typography>
                 <Typography className="section-purpose" variant="body2">
-                  獨立選擇一組 topology × model × regime，每列查看一組 w/o ↔ w/ paired reliability 與 deployment 診斷結果。
-                </Typography>
+                  {tr("獨立選擇一組 topology × model × regime，每列查看一組 w/o ↔ w/ paired reliability 與 deployment 診斷結果。") + " "}</Typography>
                 <Typography color="text.secondary">Paper View · {paperTitle}</Typography>
                 <Typography variant="body2" color="text.secondary" className="section-caption">
-                  Paper View 的條件與 Deployment Comparison Index、Selected Configuration Detail 分開；矩陣操作不會改變這裡的結果。每列固定代表同一組 scenario/trial 的 w/o ↔ w/ 配對，ALL 不平均、不重算。
-                </Typography>
+                  {tr("Paper View 的條件與 Deployment Comparison Index、Selected Configuration Detail 分開；矩陣操作不會改變這裡的結果。每列固定代表同一組 scenario/trial 的 w/o ↔ w/ 配對，ALL 不平均、不重算。") + " "}</Typography>
               </Box>
               <Box className="paper-condition-selector">
-                <Typography variant="subtitle2">Paper View 實驗條件</Typography>
+                <Typography variant="subtitle2">{tr("Paper View 實驗條件")}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  先選擇要查看的 Topology × Perception model × Regime；表格每列會合併同一條件的 ideal 與 deployment rows。
-                </Typography>
+                  {tr("先選擇要查看的 Topology × Perception model × Regime；表格每列會合併同一條件的 ideal 與 deployment rows。") + " "}</Typography>
                 <Stack className="paper-condition-row" direction="row" spacing={1}>
                   <FormControl size="small" disabled={!run}>
                     <InputLabel>Topology</InputLabel>
                     <Select label="Topology" value={paperTopologyId} onChange={(event) => changePaperTopology(event.target.value)}>
                       <MenuItem value={allFilter}>ALL</MenuItem>
-                      {paperTopologyOptions.map((item) => <MenuItem key={item.id} value={item.id}>{item.name}</MenuItem>)}
+                      {paperTopologyOptions.map((item) => <MenuItem key={item.id} value={item.id}>{tr(item.name)}</MenuItem>)}
                     </Select>
                   </FormControl>
                   <FormControl size="small" disabled={!run}>
                     <InputLabel>Perception model</InputLabel>
                     <Select label="Perception model" value={paperModelId} onChange={(event) => changePaperModel(event.target.value)}>
                       <MenuItem value={allFilter}>ALL</MenuItem>
-                      {paperModelOptions.map((item) => <MenuItem key={item.model_id} value={item.model_id}>{item.model_name}</MenuItem>)}
+                      {paperModelOptions.map((item) => <MenuItem key={item.model_id} value={item.model_id}>{tr(item.model_name)}</MenuItem>)}
                     </Select>
                   </FormControl>
                   <FormControl size="small" disabled={!run}>
@@ -2299,12 +2265,12 @@ export function App() {
                     <InputLabel>Rule Source</InputLabel>
                     <Select label="Rule Source" value={paperRuleSource} onChange={(event) => setPaperRuleSource(event.target.value)}>
                       <MenuItem value={allFilter}>ALL</MenuItem>
-                      {ruleSourceOptions.map((item) => <MenuItem key={item.id} value={item.id}>{item.label}</MenuItem>)}
+                      {ruleSourceOptions.map((item) => <MenuItem key={item.id} value={item.id}>{tr(item.label)}</MenuItem>)}
                     </Select>
                   </FormControl>
                   <FormControl size="small" sx={{ minWidth: 180 }} disabled={paperRows.length === 0}>
-                    <InputLabel>決策方式</InputLabel>
-                    <Select label="決策方式" value={paperDecisionInterface} onChange={(event) => setPaperDecisionInterface(event.target.value)}>
+                    <InputLabel>{tr("決策方式")}</InputLabel>
+                    <Select label={tr("決策方式")} value={paperDecisionInterface} onChange={(event) => setPaperDecisionInterface(event.target.value)}>
                       <MenuItem value={allFilter}>ALL</MenuItem>
                       {decisionInterfaceOptions.map((item) => <MenuItem key={item} value={item}>{displayDecisionInterface(item)}</MenuItem>)}
                     </Select>
@@ -2315,32 +2281,30 @@ export function App() {
                     Open topology preview
                   </Button>
                   <Button variant="outlined" size="small" onClick={() => void openPaperBoundary()} disabled={!paperCanOpenPreview}>
-                    查看 error boundary
-                  </Button>
+                    {tr("查看 error boundary") + " "}</Button>
                   {run && <DownloadButtons run={run} />}
                 </Stack>
               </Stack>
               {!paperCanOpenPreview && paperRows.length > 0 && (
                 <Typography variant="caption" color="text.secondary">
-                  要從 Paper View 開啟單一 trial preview，請選定單一 Topology、Model、Regime、Rule Source 與決策方式。
-                </Typography>
+                  {tr("要從 Paper View 開啟單一 trial preview，請選定單一 Topology、Model、Regime、Rule Source 與決策方式。") + " "}</Typography>
               )}
             </Stack>
             <Box className="paper-column-selector">
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1} justifyContent="space-between" alignItems={{ sm: "center" }}>
                 <Box>
-                  <Typography variant="subtitle2">Paper View 表格欄位</Typography>
-                  <Typography variant="caption" color="text.secondary">R_ideal、R_deploy、Delta R 固定顯示；目前另選欄位：{paperVisibleColumns.length} / {paperColumnDefinitions.length}。</Typography>
+                  <Typography variant="subtitle2">{tr("Paper View 表格欄位")}</Typography>
+                  <Typography variant="caption" color="text.secondary">{tr("R_ideal、R_deploy、Delta R 固定顯示；目前另選欄位：")}{paperVisibleColumns.length} / {paperColumnDefinitions.length}。</Typography>
                 </Box>
                 <Stack direction="row" spacing={0.5}>
-                  <Button size="small" variant="text" onClick={() => setPaperVisibleColumns(paperColumnDefinitions.map((column) => column.id))} disabled={paperRows.length === 0}>全部欄位</Button>
-                  <Button size="small" variant="text" onClick={() => setPaperVisibleColumns([...corePaperColumnIds])} disabled={paperRows.length === 0}>只看核心結果</Button>
+                  <Button size="small" variant="text" onClick={() => setPaperVisibleColumns(paperColumnDefinitions.map((column) => column.id))} disabled={paperRows.length === 0}>{tr("全部欄位")}</Button>
+                  <Button size="small" variant="text" onClick={() => setPaperVisibleColumns([...corePaperColumnIds])} disabled={paperRows.length === 0}>{tr("只看核心結果")}</Button>
                 </Stack>
               </Stack>
               <Box className="paper-column-groups">
                 {paperColumnGroups.map((group) => (
                   <Box className="paper-column-group" key={group.id}>
-                    <Typography variant="caption" className="paper-column-group-title">{group.label}</Typography>
+                    <Typography variant="caption" className="paper-column-group-title">{tr(group.label)}</Typography>
                     <Stack className="paper-column-options" direction="row" spacing={0.5} flexWrap="wrap">
                       {paperColumnDefinitions.filter((column) => column.group === group.id).map((column) => (
                         <Box component="label" className="paper-column-option" key={column.id}>
@@ -2350,7 +2314,7 @@ export function App() {
                             onChange={(event) => togglePaperColumn(column.id, event.target.checked)}
                             disabled={paperRows.length === 0}
                           />
-                          <Typography variant="body2">{column.label}</Typography>
+                          <Typography variant="body2">{tr(column.label)}</Typography>
                         </Box>
                       ))}
                     </Stack>
@@ -2363,30 +2327,30 @@ export function App() {
                 <TableHead>
                   <TableRow>
                     <TableCell>Rule Source</TableCell>
-                    <TableCell>實驗情境</TableCell>
-                    <TableCell>決策方式</TableCell>
+                    <TableCell>{tr("實驗情境")}</TableCell>
+                    <TableCell>{tr("決策方式")}</TableCell>
                     <TableCell>Regime</TableCell>
                     <TableCell>R_ideal</TableCell>
                     <TableCell>R_deploy</TableCell>
                     <TableCell>Delta R</TableCell>
-                    {visiblePaperColumnDefinitions.map((column) => <TableCell key={column.id}>{column.label}</TableCell>)}
+                    {visiblePaperColumnDefinitions.map((column) => <TableCell key={column.id}>{tr(column.label)}</TableCell>)}
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {paperPairedRows.length === 0 && (
-                    <TableRow><TableCell colSpan={paperColumnCount}>{run ? "目前 Paper View 條件沒有結果。" : "請先載入一個成功的 Run。"}</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={paperColumnCount}>{run ? tr("目前 Paper View 條件沒有結果。") : tr("請先載入一個成功的 Run。")}</TableCell></TableRow>
                   )}
                   {paperPairedRows.length > 0 && filteredPaperPairedRows.length === 0 && (
-                    <TableRow><TableCell colSpan={paperColumnCount}>目前篩選沒有符合結果。</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={paperColumnCount}>{tr("目前篩選沒有符合結果。")}</TableCell></TableRow>
                   )}
                   {filteredPaperPairedRows.map((row) => (
                     <TableRow
                       key={row.pairKey}
                     >
-                      <TableCell>{row.rule_source_label}</TableCell>
+                      <TableCell>{tr(row.rule_source_label)}</TableCell>
                       <TableCell>
                         w/o ↔ w/
-                        <span className="paper-paired-context-note">同一組 scenario/trial 配對</span>
+                        <span className="paper-paired-context-note">{tr("同一組 scenario/trial 配對")}</span>
                       </TableCell>
                       <TableCell>{displayDecisionInterface(row.decision_interface)}</TableCell>
                       <TableCell>{row.ground_truth_regime}</TableCell>
@@ -2417,8 +2381,7 @@ export function App() {
             <DialogTitle>Perception Error Boundary</DialogTitle>
             <DialogContent dividers>
               <Typography variant="body2" color="text.secondary" className="boundary-analysis-intro">
-                下方是目前 Paper View 條件的唯讀敏感度分析。它不會改變 Deployment Comparison Index 或 Selected Configuration Detail 的選取。
-              </Typography>
+                {tr("下方是目前 Paper View 條件的唯讀敏感度分析。它不會改變 Deployment Comparison Index 或 Selected Configuration Detail 的選取。") + " "}</Typography>
               <BoundaryAnalysisContent
                 selection={boundarySelection}
                 payload={boundaryPayload}
@@ -2434,23 +2397,23 @@ export function App() {
               />
             </DialogContent>
             <DialogActions>
-              <Button onClick={() => setBoundaryDialogOpen(false)}>關閉</Button>
+              <Button onClick={() => setBoundaryDialogOpen(false)}>{tr("關閉")}</Button>
             </DialogActions>
           </Dialog>
 
           <details className="advanced-box">
-            <summary>進階資訊</summary>
+            <summary>{tr("進階資訊")}</summary>
             <Typography variant="body2" component="div">
               <ul>
-                <li>Framework Condition 固定比較 w/o 理想基線與 w/ 受正式 perception 殘差影響的部署分支；兩者使用相同 scenario_gt 配對。</li>
-                 <li>Risk Consistency 使用 F-beta；本次 run 的 β={displayedRiskFBeta}。β 大於 1 時，漏掉真正高風險來源會有較高影響。</li>
-                 {metadata && <li>Scenario：Beta({metadata.default_config.scenario_alpha}, {metadata.default_config.scenario_beta})、hotspot ratio {metadata.default_config.rho}、風險門檻 {metadata.default_config.risk_threshold}。</li>}
-                  {metadata && <li>Scenario generation：{run?.config.scenario_policy_version ?? metadata.default_config.scenario_policy_version}；共同 feasibility oracle={run?.scenario_generation?.feasibility_oracle_version ?? "unavailable"}；只將通過介面無關可行性 gate 的候選納入正式 scenario，拒絕候選會保留在 diagnostics。</li>}
-                 {metadata && <li>M6 Decision Policy：{run?.config.decision_policy_version ?? metadata.default_config.decision_policy_version}；同一個 capacity-aware multi-source planner 同時處理 ideal 與 deployment。</li>}
-                 <li>Rule source comparison：人工規則與 AI 生成 rule bundle 共用 scenario／observation；M7 固定使用人工 gold-standard。GAI 未設定 provider 時為 unavailable，不填 0。</li>
-                 <li>GAI request／response checksum、HTTP status、finish reason、safety block 與 invalid output evidence 保存在 M6/gai_decision_trace.jsonl；UI 不顯示 API key。</li>
-                 <li>M7 驗證使用 M4 scenario_gt，不把 M6 observation 當真值。</li>
-                <li>輸出限制會寫入 delivery manifest 與 reproducibility manifest。</li>
+                <li>{tr("Framework Condition 固定比較 w/o 理想基線與 w/ 受正式 perception 殘差影響的部署分支；兩者使用相同 scenario_gt 配對。")}</li>
+                 <li>{tr("Risk Consistency 使用 F-beta；本次 run 的 β=")}{displayedRiskFBeta}{tr("。β 大於 1 時，漏掉真正高風險來源會有較高影響。")}</li>
+                 {metadata && <li>Scenario：Beta({metadata.default_config.scenario_alpha}, {metadata.default_config.scenario_beta})、hotspot ratio {metadata.default_config.rho}{tr("、風險門檻") + " "}{metadata.default_config.risk_threshold}。</li>}
+                  {metadata && <li>Scenario generation：{run?.config.scenario_policy_version ?? metadata.default_config.scenario_policy_version}{tr("；共同 feasibility oracle=")}{run?.scenario_generation?.feasibility_oracle_version ?? "unavailable"}{tr("；只將通過介面無關可行性 gate 的候選納入正式 scenario，拒絕候選會保留在 diagnostics。")}</li>}
+                 {metadata && <li>M6 Decision Policy：{run?.config.decision_policy_version ?? metadata.default_config.decision_policy_version}{tr("；同一個 capacity-aware multi-source planner 同時處理 ideal 與 deployment。")}</li>}
+                 <li>{tr("Rule source comparison：人工規則與 AI 生成 rule bundle 共用 scenario／observation；M7 固定使用人工 gold-standard。GAI 未設定 provider 時為 unavailable，不填 0。")}</li>
+                 <li>{tr("GAI request／response checksum、HTTP status、finish reason、safety block 與 invalid output evidence 保存在 M6/gai_decision_trace.jsonl；UI 不顯示 API key。")}</li>
+                 <li>{tr("M7 驗證使用 M4 scenario_gt，不把 M6 observation 當真值。")}</li>
+                <li>{tr("輸出限制會寫入 delivery manifest 與 reproducibility manifest。")}</li>
               </ul>
             </Typography>
           </details>
@@ -2464,7 +2427,7 @@ function ParameterHint({ label, text }: { label: string; text: string }) {
   return (
     <InputAdornment position="end">
       <Tooltip title={text} arrow>
-        <IconButton aria-label={`${label} 說明`} edge="end" size="small">
+        <IconButton aria-label={`${label}${getLanguage() === "en" ? " help" : " 說明"}`} edge="end" size="small">
           <HelpOutlineIcon fontSize="small" />
         </IconButton>
       </Tooltip>
@@ -2512,11 +2475,11 @@ function getMatrixMetric(row: MatrixRow | AggregateMetricRow | undefined, metric
 function BaselineValue({ cell }: { cell: BaselineCell }) {
   const valueLabel = cell.inconsistent ? "無單一代表值" : formatMetric(cell.value);
   return (
-    <span className={`baseline-value baseline-value-${cell.interpretation.code.toLowerCase()}`} title={cell.interpretation.message}>
+    <span className={`baseline-value baseline-value-${cell.interpretation.code.toLowerCase()}`} title={tr(cell.interpretation.message)}>
       <strong>{valueLabel}</strong>
       <small>n={formatCount(cell.executedTrialCount)}</small>
-      {cell.shared && <small className="baseline-scope">共用 ideal reference · 不含 model</small>}
-      {!cell.shared && cell.modelCount > 1 && <small className="baseline-scope">model rows={cell.modelCount} · 舊 Run</small>}
+      {cell.shared && <small className="baseline-scope">{tr("共用 ideal reference · 不含 model")}</small>}
+      {!cell.shared && cell.modelCount > 1 && <small className="baseline-scope">model rows={cell.modelCount} {tr("· 舊 Run")}</small>}
       <small className="baseline-status">{cell.interpretation.label}</small>
     </span>
   );
@@ -2538,7 +2501,7 @@ function BaselineMatrix({ title, description, rows, ariaLabel }: { title: string
           <TableBody>
             {rows.map(({ topology, cells }) => (
               <TableRow key={topology.id}>
-                <TableCell>{topology.name}</TableCell>
+                <TableCell>{tr(topology.name)}</TableCell>
                 {cells.map((cell, index) => (
                   <TableCell key={`${topology.id}-${regimes[index]}`}>
                     <BaselineValue cell={cell} />
@@ -2587,8 +2550,8 @@ function BoundaryAnalysisContent({
     && selection.decisionInterface === expectedSelection.decisionInterface
   ));
   if (loading || (payload && !sameSelection)) return <LinearProgress className="boundary-loading" />;
-  if (error) return <Alert severity="error" className="section-alert">{error}</Alert>;
-  if (!payload) return <Typography variant="body2" color="text.secondary">展開後先讀取目前 Run 的 Observed Estimate；Boundary Sweep 需按下按鈕才會執行。</Typography>;
+  if (error) return <Alert severity="error" className="section-alert">{tr(error)}</Alert>;
+  if (!payload) return <Typography variant="body2" color="text.secondary">{tr("展開後先讀取目前 Run 的 Observed Estimate；Boundary Sweep 需按下按鈕才會執行。")}</Typography>;
 
   const observed = payload.observed_estimate;
   const sweep = payload.boundary_sweep;
@@ -2605,35 +2568,34 @@ function BoundaryAnalysisContent({
   return (
     <Stack className="boundary-analysis-content" spacing={1.5}>
       <Alert severity="info">
-        這個分析只適用於目前選定的拓樸、模型、密度、規則來源與決策方式。它把人數誤差縮放後，觀察 M7 通過率如何變化，不是通用的模型 accuracy 門檻，也不是正式 M8/M9 結果。
-      </Alert>
-      {hasIdealFailure && <Alert severity="warning">Ideal baseline failed — perception boundary is not interpretable。正確人數輸入已無法通過 M7，不能把後續改善直接歸因於 perception。</Alert>}
+        {tr("這個分析只適用於目前選定的拓樸、模型、密度、規則來源與決策方式。它把人數誤差縮放後，觀察 M7 通過率如何變化，不是通用的模型 accuracy 門檻，也不是正式 M8/M9 結果。") + " "}</Alert>
+      {hasIdealFailure && <Alert severity="warning">{tr("Ideal baseline failed — perception boundary is not interpretable。正確人數輸入已無法通過 M7，不能把後續改善直接歸因於 perception。")}</Alert>}
       <Box className="boundary-context-grid">
-        <Typography variant="body2"><strong>拓樸：</strong>{payload.context.topology_id}</Typography>
-        <Typography variant="body2"><strong>模型：</strong>{payload.context.model_id}</Typography>
-        <Typography variant="body2"><strong>密度：</strong>{payload.context.regime}</Typography>
-        <Typography variant="body2"><strong>規則來源：</strong>{displayRuleSource(payload.context.rule_source_id)}</Typography>
-        <Typography variant="body2"><strong>決策：</strong>{displayDecisionInterface(payload.context.decision_interface)}</Typography>
-        <Typography variant="body2"><strong>M7 標準：</strong>{displayRuleSource(payload.context.validation_rule_source_id ?? HUMAN_RULE_SOURCE)}</Typography>
+        <Typography variant="body2"><strong>{tr("拓樸：")}</strong>{payload.context.topology_id}</Typography>
+        <Typography variant="body2"><strong>{tr("模型：")}</strong>{payload.context.model_id}</Typography>
+        <Typography variant="body2"><strong>{tr("密度：")}</strong>{payload.context.regime}</Typography>
+        <Typography variant="body2"><strong>{tr("規則來源：")}</strong>{displayRuleSource(payload.context.rule_source_id)}</Typography>
+        <Typography variant="body2"><strong>{tr("決策：")}</strong>{displayDecisionInterface(payload.context.decision_interface)}</Typography>
+        <Typography variant="body2"><strong>{tr("M7 標準：")}</strong>{displayRuleSource(payload.context.validation_rule_source_id ?? HUMAN_RULE_SOURCE)}</Typography>
       </Box>
 
       <Box className="boundary-subsection">
-        <Typography variant="subtitle2">Observed Estimate · 既有 Run 觀察估計</Typography>
-        <Typography variant="body2" color="text.secondary">直接讀取已保存的 M5 observation 與 M7 trial facts，不重跑 M5～M8。</Typography>
+        <Typography variant="subtitle2">{tr("Observed Estimate · 既有 Run 觀察估計")}</Typography>
+        <Typography variant="body2" color="text.secondary">{tr("直接讀取已保存的 M5 observation 與 M7 trial facts，不重跑 M5～M8。")}</Typography>
         {observed ? (
           <>
             <Box className="boundary-result-grid">
               <DetailMetric label="R_deploy" value={observed.r_deploy ?? null} note={`${observed.valid_trial_count ?? 0} / ${observed.executed_trial_count ?? 0} trials 通過 M7`} />
-              <DetailMetric label="MAE" value={errorSummary?.mae ?? null} note="實際 rounded observation 與 GT 的平均絕對誤差" />
-              <DetailMetric label="P90 absolute error" value={errorSummary?.p90_absolute_error ?? null} note="90% 人數誤差落在此值以內" />
-              <DetailMetric label="Max absolute error" value={errorSummary?.max_absolute_error ?? null} note="目前 Run 觀察到的最大絕對誤差" />
-              <DetailMetric label="Underestimate rate" value={errorSummary?.underestimate_rate ?? null} note="實際 observation 低於 GT 的比例" />
-              <DetailMetric label="Overestimate rate" value={errorSummary?.overestimate_rate ?? null} note="實際 observation 高於 GT 的比例" />
+              <DetailMetric label="MAE" value={errorSummary?.mae ?? null} note={tr("實際 rounded observation 與 GT 的平均絕對誤差")} />
+              <DetailMetric label="P90 absolute error" value={errorSummary?.p90_absolute_error ?? null} note={tr("90% 人數誤差落在此值以內")} />
+              <DetailMetric label="Max absolute error" value={errorSummary?.max_absolute_error ?? null} note={tr("目前 Run 觀察到的最大絕對誤差")} />
+              <DetailMetric label="Underestimate rate" value={errorSummary?.underestimate_rate ?? null} note={tr("實際 observation 低於 GT 的比例")} />
+              <DetailMetric label="Overestimate rate" value={errorSummary?.overestimate_rate ?? null} note={tr("實際 observation 高於 GT 的比例")} />
             </Box>
             <Typography variant="body2" className="boundary-note">{observed.interpretation ?? "這是既有 Run 的觀察範圍，不是精確臨界值。"}</Typography>
             <TableContainer className="boundary-table-wrap">
               <Table size="small" aria-label="observed error interval">
-                <TableHead><TableRow><TableCell>成功 trial 最大誤差</TableCell><TableCell>失敗 trial 最小誤差</TableCell><TableCell>觀察結果</TableCell></TableRow></TableHead>
+                <TableHead><TableRow><TableCell>{tr("成功 trial 最大誤差")}</TableCell><TableCell>{tr("失敗 trial 最小誤差")}</TableCell><TableCell>{tr("觀察結果")}</TableCell></TableRow></TableHead>
                 <TableBody><TableRow>
                   <TableCell>{formatMetric(interval?.max_error_among_successful_trials ?? null)}</TableCell>
                   <TableCell>{formatMetric(interval?.min_error_among_failed_trials ?? null)}</TableCell>
@@ -2642,39 +2604,38 @@ function BoundaryAnalysisContent({
               </Table>
             </TableContainer>
             {Object.keys(observed.violation_reason_counts ?? {}).length > 0 && (
-              <Typography variant="body2" color="text.secondary">主要 M7 違規：{Object.entries(observed.violation_reason_counts ?? {}).map(([code, count]) => `${code} ${count}`).join("、")}</Typography>
+              <Typography variant="body2" color="text.secondary">{tr("主要 M7 違規：")}{Object.entries(observed.violation_reason_counts ?? {}).map(([code, count]) => `${code} ${count}`).join("、")}</Typography>
             )}
           </>
         ) : (
-          <Typography variant="body2" color="text.secondary">Observed Estimate unavailable：缺少完整 trial lineage。</Typography>
+          <Typography variant="body2" color="text.secondary">{tr("Observed Estimate unavailable：缺少完整 trial lineage。")}</Typography>
         )}
       </Box>
 
       <Box className="boundary-subsection">
         <Typography variant="subtitle2">Computed Boundary · Boundary Sweep</Typography>
-        <Typography variant="body2" color="text.secondary">明確按下開始後，使用同一批 scenario、residual、seed，以 λ=0.00～1.00、每 0.05 一點重跑 Rule-based M5→M6→M7。</Typography>
-        <Typography variant="body2" color="text.secondary">λ=0 是正確人數；λ=1 是正式 M5 observation。結果會保存於獨立 Boundary Job，不修改原 Run。</Typography>
+        <Typography variant="body2" color="text.secondary">{tr("明確按下開始後，使用同一批 scenario、residual、seed，以 λ=0.00～1.00、每 0.05 一點重跑 Rule-based M5→M6→M7。")}</Typography>
+        <Typography variant="body2" color="text.secondary">{tr("λ=0 是正確人數；λ=1 是正式 M5 observation。結果會保存於獨立 Boundary Job，不修改原 Run。")}</Typography>
         {selection?.decisionInterface !== "rule_based" ? (
-          <Alert severity="info" className="section-alert">Computed Boundary unavailable — GAI replay is not enabled。GAI 只顯示 Existing Run 的已保存結果。</Alert>
+          <Alert severity="info" className="section-alert">{tr("Computed Boundary unavailable — GAI replay is not enabled。GAI 只顯示 Existing Run 的已保存結果。")}</Alert>
         ) : !capability?.boundary_sweep.available ? (
           <Alert severity="warning" className="section-alert">{capability?.boundary_sweep.reason ?? "目前條件沒有足夠的 residual 或 scenario lineage。"}</Alert>
         ) : isRunning ? (
           <Box className="boundary-job-status">
-            <Typography variant="body2"><strong>狀態：</strong>{job?.status} · λ {job?.current_lambda?.toFixed(2) ?? "-"}</Typography>
+            <Typography variant="body2"><strong>{tr("狀態：")}</strong>{job?.status} · λ {job?.current_lambda?.toFixed(2) ?? "-"}</Typography>
             <LinearProgress variant="determinate" value={job?.total_lambda_count ? ((job.completed_lambda_count ?? 0) / job.total_lambda_count) * 100 : 0} />
-            <Typography variant="caption" color="text.secondary">已完成 {job?.completed_lambda_count ?? 0} / {job?.total_lambda_count ?? 21} 個 lambda 點</Typography>
+            <Typography variant="caption" color="text.secondary">{tr("已完成") + " "}{job?.completed_lambda_count ?? 0} / {job?.total_lambda_count ?? 21} {tr("個 lambda 點")}</Typography>
           </Box>
         ) : sweep?.status === "available" && curve.length > 0 ? (
           <>
-            {sweep.monotonicity?.warning_code && <Alert severity="warning" className="section-alert">{sweep.monotonicity.warning_code}：可靠度曲線不是單調下降；主要結果使用 conservative safe boundary。</Alert>}
+            {sweep.monotonicity?.warning_code && <Alert severity="warning" className="section-alert">{sweep.monotonicity.warning_code}{tr("：可靠度曲線不是單調下降；主要結果使用 conservative safe boundary。")}</Alert>}
             {sweep.focus?.status === "FIRST_ZERO_REACHED" && (
               <Typography variant="body2" color="text.secondary" className="boundary-note">
-                目前先顯示從 λ=0.00 到第一個 R_deploy=0 的細部區間，步距為 0.01；完整 0.00～1.00 曲線仍保留在下方。
-              </Typography>
+                {tr("目前先顯示從 λ=0.00 到第一個 R_deploy=0 的細部區間，步距為 0.01；完整 0.00～1.00 曲線仍保留在下方。") + " "}</Typography>
             )}
             <TableContainer className="boundary-table-wrap">
               <Table size="small" aria-label="computed boundary curve">
-                <TableHead><TableRow><TableCell>λ</TableCell><TableCell>R_deploy</TableCell><TableCell>Valid / Executed</TableCell><TableCell>MAE</TableCell><TableCell>P90</TableCell><TableCell>Max</TableCell><TableCell>主要違規</TableCell></TableRow></TableHead>
+                <TableHead><TableRow><TableCell>λ</TableCell><TableCell>R_deploy</TableCell><TableCell>Valid / Executed</TableCell><TableCell>MAE</TableCell><TableCell>P90</TableCell><TableCell>Max</TableCell><TableCell>{tr("主要違規")}</TableCell></TableRow></TableHead>
                 <TableBody>{displayCurve.map((point) => <TableRow key={point.lambda}>
                   <TableCell>{point.lambda.toFixed(2)}</TableCell>
                   <TableCell>{formatMetric(point.r_deploy)}</TableCell>
@@ -2688,10 +2649,10 @@ function BoundaryAnalysisContent({
             </TableContainer>
             {focusCurve.length > 0 && (
               <details className="boundary-subsection boundary-inline-detail">
-                <summary>查看完整 0.00～1.00 粗略曲線（step 0.05）</summary>
+                <summary>{tr("查看完整 0.00～1.00 粗略曲線（step 0.05）")}</summary>
                 <TableContainer className="boundary-table-wrap">
                   <Table size="small" aria-label="complete computed boundary curve">
-                    <TableHead><TableRow><TableCell>λ</TableCell><TableCell>R_deploy</TableCell><TableCell>Valid / Executed</TableCell><TableCell>主要違規</TableCell></TableRow></TableHead>
+                    <TableHead><TableRow><TableCell>λ</TableCell><TableCell>R_deploy</TableCell><TableCell>Valid / Executed</TableCell><TableCell>{tr("主要違規")}</TableCell></TableRow></TableHead>
                     <TableBody>{curve.map((point) => <TableRow key={`full-${point.lambda}`}>
                       <TableCell>{point.lambda.toFixed(2)}</TableCell>
                       <TableCell>{formatMetric(point.r_deploy)}</TableCell>
@@ -2705,7 +2666,7 @@ function BoundaryAnalysisContent({
             <TableContainer className="boundary-table-wrap">
               <Typography variant="subtitle2">Reliability targets</Typography>
               <Table size="small" aria-label="computed boundary targets">
-                <TableHead><TableRow><TableCell>目標</TableCell><TableCell>安全最大 λ</TableCell><TableCell>需要降低 residual</TableCell><TableCell>狀態</TableCell></TableRow></TableHead>
+                <TableHead><TableRow><TableCell>{tr("目標")}</TableCell><TableCell>{tr("安全最大 λ")}</TableCell><TableCell>{tr("需要降低 residual")}</TableCell><TableCell>{tr("狀態")}</TableCell></TableRow></TableHead>
                 <TableBody>{targets.map((target) => <TableRow key={target.target}>
                   <TableCell>{target.target}</TableCell>
                   <TableCell>{formatMetric(target.safe_critical_lambda ?? null)}</TableCell>
@@ -2723,8 +2684,8 @@ function BoundaryAnalysisContent({
       </Box>
 
       {downloadJsonUrl && <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-        <Button component="a" href={downloadJsonUrl} download size="small" startIcon={<DownloadIcon />}>下載 Boundary JSON</Button>
-        {downloadMarkdownUrl && <Button component="a" href={downloadMarkdownUrl} download size="small" startIcon={<DownloadIcon />}>下載 Boundary Markdown</Button>}
+        <Button component="a" href={downloadJsonUrl} download size="small" startIcon={<DownloadIcon />}>{tr("下載 Boundary JSON")}</Button>
+        {downloadMarkdownUrl && <Button component="a" href={downloadMarkdownUrl} download size="small" startIcon={<DownloadIcon />}>{tr("下載 Boundary Markdown")}</Button>}
       </Stack>}
     </Stack>
   );
@@ -3092,8 +3053,8 @@ function normalizeBaselineDecisionInterface(value: string): string {
 }
 
 function displayRuleSource(value?: string): string {
-  if (value === HUMAN_RULE_SOURCE) return "人工規則";
-  if (value === AI_RULE_SOURCE) return "AI 生成規則";
+  if (value === HUMAN_RULE_SOURCE) return tr("人工規則");
+  if (value === AI_RULE_SOURCE) return tr("AI 生成規則");
   return value ?? "unavailable";
 }
 
@@ -3105,14 +3066,14 @@ function displayGaiStatus(runtime?: GaiRuntime): string {
 }
 
 function displayDecisionInterface(value?: string): string {
-  if (value === "rule_based") return "用 rule-based 做決策";
-  if (value === "gai" || value === "gai_reserved") return "用 GAI 做決策";
+  if (value === "rule_based") return tr("用 rule-based 做決策");
+  if (value === "gai" || value === "gai_reserved") return tr("用 GAI 做決策");
   return value ?? "unavailable";
 }
 
 function displayAvailability(value?: string): string {
-  if (value === "available") return "可用結果";
-  if (value === "unavailable") return "尚無結果";
+  if (value === "available") return tr("可用結果");
+  if (value === "unavailable") return tr("尚無結果");
   return value ?? "尚無結果";
 }
 

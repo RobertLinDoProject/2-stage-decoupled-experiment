@@ -145,9 +145,9 @@ def custom_pass_count(topology: dict[str, Any], samples: list[dict[str, int]], a
     return passed
 
 
-def load_common_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    inputs = v8.load_json(LI_ROOT / "inputs.json")
-    split = v8.load_json(LI_ROOT / "split_manifest.json")
+def load_common_rows(li_root: Path = LI_ROOT, common_csv: Path = COMMON_CSV) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    inputs = v8.load_json(li_root / "inputs.json")
+    split = v8.load_json(li_root / "split_manifest.json")
     schedule = {case["source_trial_id"]: case for case in inputs["schedule"]}
     calibration_ids = {row["sample_id"] for row in split["assignments"] if row["partition"] == "calibration"}
     evaluation_ids = {row["sample_id"] for row in split["assignments"] if row["partition"] == "evaluation"}
@@ -161,7 +161,7 @@ def load_common_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     source_score_mismatches: list[dict[str, Any]] = []
     topology_layout_checksums: dict[str, str] = {}
     demand_complete_count = 0
-    with COMMON_CSV.open("r", encoding="utf-8-sig", newline="") as handle:
+    with common_csv.open("r", encoding="utf-8-sig", newline="") as handle:
         for source in csv.DictReader(handle):
             case = schedule[source["source_trial_id"]]
             scenario = inputs["scenarios"][case["scenario_id"]]
@@ -238,8 +238,8 @@ def load_common_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
         "active_region_count_max": max(active_region_counts) if active_region_counts else 0,
         "active_region_count_mean": sum(active_region_counts) / len(active_region_counts) if active_region_counts else 0.0,
         "all_stage_ii_hard_valid": all(row["hard_valid"] for row in rows),
-        "source_bridge_sha256": sha256_file(COMMON_CSV),
-        "source_inputs_checksum": v8.load_json(LI_ROOT / "contract.json")["inputs_checksum"],
+        "source_bridge_sha256": sha256_file(common_csv),
+        "source_inputs_checksum": v8.load_json(li_root / "contract.json")["inputs_checksum"],
         "topology_counts": dict(Counter(row["topology_id"] for row in rows)),
         "topology_layout_checksums": topology_layout_checksums,
         "model_counts": dict(Counter(row["model_id"] for row in rows)),
@@ -252,11 +252,16 @@ def derived_seed(root_seed: int, pair_id: str) -> int:
     return v8.seed_value(root_seed, "li_baseline_v1", "calibration_population", pair_id)
 
 
-def vectorized_prefix_counts(p_safe: float, seed: int, max_count: int) -> dict[int, int]:
+def vectorized_prefix_counts(
+    p_safe: float,
+    seed: int,
+    max_count: int,
+    sample_counts: tuple[int, ...] = MC_COUNTS,
+) -> dict[int, int]:
     rng = np.random.default_rng(seed)
     pass_flags = rng.random(max_count) < float(p_safe)
     cumulative = np.cumsum(pass_flags, dtype=np.int64)
-    return {k: int(cumulative[k - 1]) for k in MC_COUNTS}
+    return {k: int(cumulative[k - 1]) for k in sample_counts}
 
 
 def replay_source_count(row: dict[str, Any], sample_count: int = 1000) -> int:
@@ -270,13 +275,15 @@ def score_checksum(values: list[float]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def aggregate_seed_rows(result_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def aggregate_seed_rows(
+    result_rows: list[dict[str, Any]], sample_counts: tuple[int, ...] = MC_COUNTS
+) -> list[dict[str, Any]]:
     grouped: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for row in result_rows:
         if row["implementation"] == "vectorized_bernoulli_equivalent":
             grouped[int(row["sample_count"])].append(row)
     summaries = []
-    for k in MC_COUNTS:
+    for k in sample_counts:
         subset = grouped[k]
         summary: dict[str, Any] = {"sample_count": k, "seed_count": len(subset)}
         for metric in ("accuracy", "precision", "recall", "f1", "auroc", "auprc", "unsafe_acceptance_rate"):
@@ -291,31 +298,45 @@ def aggregate_seed_rows(result_rows: list[dict[str, Any]]) -> list[dict[str, Any
     return summaries
 
 
-def main() -> dict[str, Any]:
-    OUT.mkdir(parents=True, exist_ok=True)
-    rows, context = load_common_rows()
+def main(
+    *,
+    li_root: Path = LI_ROOT,
+    common_csv: Path = COMMON_CSV,
+    output_dir: Path = OUT,
+    root_seeds: tuple[int, ...] = ROOT_SEEDS,
+    sample_counts: tuple[int, ...] = MC_COUNTS,
+    source_sample_count: int = 1000,
+    source_run_id: str = RUN_ID,
+    li_baseline_job_id: str = LI_JOB_ID,
+    reference_implementation: str = "frozen_c4_v8_source",
+    verify_source_replay: bool = True,
+    write_legacy_report: bool = True,
+) -> dict[str, Any]:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    rows, context = load_common_rows(li_root, common_csv)
     labels = [int(row["unsafe_truth"]) for row in rows]
     two_scores = [float(row["two_stage_unsafe_score"]) for row in rows]
     two_metrics = metric_summary(labels, two_scores)
 
-    # Check that the original 1,000-world kernel reproduces frozen source scores.
-    check_indices = sorted(set(list(range(min(20, len(rows)))) + [len(rows) // 3, len(rows) // 2, (2 * len(rows)) // 3, len(rows) - 1]))
+    # Replay checks apply to the original frozen source only.
     replay_checks = []
-    for index in check_indices:
-        row = rows[index]
-        count = replay_source_count(row, 1000)
-        source_count = int(round(row["source_baseline_p_safe"] * 1000))
-        replay_checks.append({"index": index, "source_trial_id": row["source_trial_id"], "replayed_safe_count": count, "frozen_safe_count": source_count, "match": count == source_count})
+    if verify_source_replay:
+        check_indices = sorted(set(list(range(min(20, len(rows)))) + [len(rows) // 3, len(rows) // 2, (2 * len(rows)) // 3, len(rows) - 1]))
+        for index in check_indices:
+            row = rows[index]
+            count = replay_source_count(row, source_sample_count)
+            expected_count = int(round(row["source_baseline_p_safe"] * source_sample_count))
+            replay_checks.append({"index": index, "source_trial_id": row["source_trial_id"], "replayed_safe_count": count, "source_safe_count": expected_count, "match": count == expected_count})
 
     result_rows: list[dict[str, Any]] = []
     all_score_checksums: dict[str, str] = {}
-    for root_seed in ROOT_SEEDS:
-        baseline_scores_by_k: dict[int, list[float]] = {k: [] for k in MC_COUNTS}
+    for root_seed in root_seeds:
+        baseline_scores_by_k: dict[int, list[float]] = {k: [] for k in sample_counts}
         for row in rows:
-            counts = vectorized_prefix_counts(float(row["two_stage_p_safe"]), derived_seed(root_seed, row["source_pair_id"]), max(MC_COUNTS))
-            for k in MC_COUNTS:
+            counts = vectorized_prefix_counts(float(row["two_stage_p_safe"]), derived_seed(root_seed, row["source_pair_id"]), max(sample_counts), sample_counts)
+            for k in sample_counts:
                 baseline_scores_by_k[k].append(1.0 - counts[k] / k)
-        for k in MC_COUNTS:
+        for k in sample_counts:
             baseline_scores = baseline_scores_by_k[k]
             base_metrics = metric_summary(labels, baseline_scores)
             delta = {key: float(two_metrics[key]) - float(base_metrics[key]) for key in ("accuracy", "precision", "recall", "f1", "auroc", "auprc", "unsafe_acceptance_rate")}
@@ -335,14 +356,14 @@ def main() -> dict[str, Any]:
                 "nested_prefix": True,
             })
 
-    # Add the exact frozen v8 1,000-world line as a separately identified reference.
+    # Keep the source Li baseline beside the regenerated convergence estimates.
     frozen_scores = [1.0 - float(row["source_baseline_p_safe"]) for row in rows]
     frozen_metrics = metric_summary(labels, frozen_scores)
     frozen_delta = {key: float(two_metrics[key]) - float(frozen_metrics[key]) for key in ("accuracy", "precision", "recall", "f1", "auroc", "auprc", "unsafe_acceptance_rate")}
     result_rows.append({
         "root_seed": 114,
-        "sample_count": 1000,
-        "implementation": "frozen_c4_v8_source",
+        "sample_count": source_sample_count,
+        "implementation": reference_implementation,
         "baseline": frozen_metrics,
         "two_stage": two_metrics,
         "delta_two_stage_minus_baseline": frozen_delta,
@@ -377,44 +398,46 @@ def main() -> dict[str, Any]:
         "all_stage_ii_hard_valid": context["audit"]["all_stage_ii_hard_valid"],
         "independence_assumption": True,
         "independence_assumption_status": "imposed_not_empirically_identifiable",
-        "independence_audit_reason": "inputs.json calibration stores only marginal residual pools (cuts/bins/all); it has no paired per-region residual vectors or joint residual covariance, so cross-region correlation cannot be estimated from the frozen artifact",
+        "independence_audit_reason": "inputs.json calibration stores only marginal residual pools (cuts/bins/all); it has no paired per-region residual vectors or joint residual covariance, so cross-region correlation cannot be estimated from the Li baseline artifact",
         "active_region_count": {
             "min": context["audit"]["active_region_count_min"],
             "max": context["audit"]["active_region_count_max"],
             "mean": context["audit"]["active_region_count_mean"],
         },
-        "frozen_source_replay_check": {
+        "source_replay_check": {
+            "performed": verify_source_replay,
             "checked_cases": len(replay_checks),
             "matched_cases": sum(int(item["match"]) for item in replay_checks),
-            "all_match": all(item["match"] for item in replay_checks),
+            "all_match": all(item["match"] for item in replay_checks) if replay_checks else None,
             "details": replay_checks,
         },
     }
     summary = {
         "experiment": "C4-v8-route-A-convergence",
         "status": "SUCCEEDED",
-        "source_run_id": RUN_ID,
-        "li_baseline_job_id": LI_JOB_ID,
-        "root_seeds": list(ROOT_SEEDS),
-        "sample_counts": list(MC_COUNTS),
+        "source_run_id": source_run_id,
+        "li_baseline_job_id": li_baseline_job_id,
+        "root_seeds": list(root_seeds),
+        "sample_counts": list(sample_counts),
+        "reference_implementation": reference_implementation,
         "case_count": len(rows),
         "two_stage_metrics_fixed": two_metrics,
         "per_seed_results": result_rows,
-        "aggregate_across_vectorized_seeds": aggregate_seed_rows(result_rows),
+        "aggregate_across_vectorized_seeds": aggregate_seed_rows(result_rows, sample_counts),
         "assumption_audit": assumption_audit,
         "integrity": context["audit"],
         "score_checksums": all_score_checksums,
         "limitations": [
             "Route A holds the Original M6 action fixed; it evaluates safety scoring, not re-planning quality.",
             "The K>1,000 implementation is Bernoulli-equivalent under the same node-independence model; it is not a byte-for-byte continuation of random.Random's 1,000-world stream.",
-            "The frozen calibration artifact has only marginal residual pools, so cross-region dependence cannot be empirically estimated; independence is a modeling assumption.",
+            "The Li baseline artifact has only marginal residual pools, so cross-region dependence cannot be empirically estimated; independence is a modeling assumption.",
             "All Route-A common candidates pass the observed-count Stage-II hard gate, so this convergence test cannot establish decision-gate discrimination.",
             "Any advantage of Two-Stage at K=1,000 is expected to shrink as Monte-Carlo error decreases; persistence across K is an empirical result, not assumed.",
         ],
     }
-    write_json(OUT / "c4_v8_route_a_convergence_summary.json", summary)
-    write_json(OUT / "c4_v8_route_a_assumption_audit.json", assumption_audit)
-    with (OUT / "c4_v8_route_a_convergence_results.csv").open("w", encoding="utf-8", newline="") as f:
+    write_json(output_dir / "c4_v8_route_a_convergence_summary.json", summary)
+    write_json(output_dir / "c4_v8_route_a_assumption_audit.json", assumption_audit)
+    with (output_dir / "c4_v8_route_a_convergence_results.csv").open("w", encoding="utf-8", newline="") as f:
         fieldnames = ["root_seed", "sample_count", "implementation", "accuracy", "precision", "recall", "f1", "auroc", "auprc", "unsafe_acceptance_rate", "delta_accuracy", "delta_precision", "delta_recall", "delta_f1", "delta_auroc", "delta_auprc", "delta_unsafe_acceptance_rate", "mean_abs_score_difference", "max_abs_score_difference", "nested_prefix"]
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
@@ -426,9 +449,10 @@ def main() -> dict[str, Any]:
                 "mean_abs_score_difference": row["mean_abs_score_difference"], "max_abs_score_difference": row["max_abs_score_difference"], "nested_prefix": row["nested_prefix"],
             })
     report = render_report(summary)
-    (OUT / "c4_v8_route_a_convergence_report.md").write_text(report, encoding="utf-8")
-    (ROOT / "C4_v8_RouteA_收斂測試與方法假設稽核.md").write_text(report, encoding="utf-8")
-    print(json.dumps({"status": summary["status"], "case_count": len(rows), "output": str(OUT)}, ensure_ascii=False))
+    (output_dir / "c4_v8_route_a_convergence_report.md").write_text(report, encoding="utf-8")
+    if write_legacy_report:
+        (ROOT / "C4_v8_RouteA_收斂測試與方法假設稽核.md").write_text(report, encoding="utf-8")
+    print(json.dumps({"status": summary["status"], "case_count": len(rows), "output": str(output_dir)}, ensure_ascii=False))
     return summary
 
 
@@ -439,7 +463,7 @@ def render_report(summary: dict[str, Any]) -> str:
         "",
         "## 結論",
         "",
-        f"本測試固定 C4-v8 Route A 的 **{summary['case_count']:,} 筆 common cases**，只把 Li-inspired safety validator 的 possible worlds 從 1,000 增加到 5,000 與 10,000，並以 {len(summary['root_seeds'])} 個 root seeds 重複。Two-Stage 的 exact empirical score、觀測、topology、Original M6 action、M7 safety truth 與 threshold 均未改變。",
+        f"本測試固定 C4-v8 Route A 的 **{summary['case_count']:,} 筆 common cases**，把 Li-inspired safety validator 的 possible worlds 設為 {', '.join(f'{count:,}' for count in summary['sample_counts'])}，並以 {len(summary['root_seeds'])} 個 root seeds 重複。Two-Stage 的 exact empirical score、觀測、topology、Original M6 action、M7 safety truth 與 threshold 均未改變。",
         "",
         "Two-Stage 的優勢若只來自 1,000-world Monte-Carlo 離散誤差，會隨 K 增加而收斂到零；因此本測試把「優勢是否持續」和「兩者期望上是否估計同一安全事件」分開呈現，不預先假設 Two-Stage 必須在所有 K、所有 seed 都贏。",
         "",
@@ -461,7 +485,7 @@ def render_report(summary: dict[str, Any]) -> str:
         "|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in summary["per_seed_results"]:
-        if row["implementation"] == "frozen_c4_v8_source":
+        if row["implementation"] == summary.get("reference_implementation", "frozen_c4_v8_source"):
             continue
         lines.append(
             f"| {row['sample_count']:,} | {row['root_seed']} | {row['baseline']['accuracy']:.4f} | {row['baseline']['auroc']:.4f} | {row['baseline']['auprc']:.4f} | {row['delta_two_stage_minus_baseline']['auroc']:+.4f} | {row['delta_two_stage_minus_baseline']['auprc']:+.4f} | {row['mean_abs_score_difference']:.5f} |"
@@ -469,12 +493,14 @@ def render_report(summary: dict[str, Any]) -> str:
     lines.extend(["", "### 各 K 的跨 seed 平均", "", "| K | AUROC delta 平均±SD | AUPRC delta 平均±SD | Accuracy delta 平均±SD | 正 delta 的 seed 數 |", "|---:|---:|---:|---:|---:|"])
     for row in summary["aggregate_across_vectorized_seeds"]:
         lines.append(f"| {row['sample_count']:,} | {row['delta_auroc_mean']:+.5f} ± {row['delta_auroc_std']:.5f} | {row['delta_auprc_mean']:+.5f} ± {row['delta_auprc_std']:.5f} | {row['delta_accuracy_mean']:+.5f} ± {row['delta_accuracy_std']:.5f} | {row['delta_auroc_positive_seed_count']}/{row['seed_count']} |")
-    frozen = next(row for row in summary["per_seed_results"] if row["implementation"] == "frozen_c4_v8_source")
+    reference = next(row for row in summary["per_seed_results"] if row["implementation"] == summary.get("reference_implementation", "frozen_c4_v8_source"))
+    reference_heading = "原始 v8 frozen 1,000-world 參考線" if summary.get("reference_implementation") == "frozen_c4_v8_source" else "同一 Run 的 Li baseline 參考線"
+    reference_note = "沿用 frozen bridge 的 `li_estimated_p_safe`。" if summary.get("reference_implementation") == "frozen_c4_v8_source" else "使用本次 Run 中同一批 common candidates 的 Li baseline 分數。"
     lines.extend([
         "",
-        "### 原始 v8 frozen 1,000-world 參考線",
+        f"### {reference_heading}",
         "",
-        f"原始 v8 的 Baseline：Accuracy={frozen['baseline']['accuracy']:.4f}、AUROC={frozen['baseline']['auroc']:.4f}、AUPRC={frozen['baseline']['auprc']:.4f}；Two-Stage−Baseline：AUROC={frozen['delta_two_stage_minus_baseline']['auroc']:+.4f}、AUPRC={frozen['delta_two_stage_minus_baseline']['auprc']:+.4f}。這一列完全沿用 frozen bridge 的 `li_estimated_p_safe`。",
+        f"Baseline：Accuracy={reference['baseline']['accuracy']:.4f}、AUROC={reference['baseline']['auroc']:.4f}、AUPRC={reference['baseline']['auprc']:.4f}；Two-Stage−Baseline：AUROC={reference['delta_two_stage_minus_baseline']['auroc']:+.4f}、AUPRC={reference['delta_two_stage_minus_baseline']['auprc']:+.4f}。{reference_note}",
         "",
         "## 方法假設核對",
         "",
@@ -488,7 +514,7 @@ def render_report(summary: dict[str, Any]) -> str:
         "",
         "## 可重現與限制",
         "",
-        f"- 原始 random.Random kernel 的 K=1,000 safe-count replay：{audit['frozen_source_replay_check']['matched_cases']}/{audit['frozen_source_replay_check']['checked_cases']} 筆與 frozen artifact 相符。",
+        f"- 原始 random.Random kernel replay：{audit['source_replay_check']['matched_cases']}/{audit['source_replay_check']['checked_cases']} 筆相符。" if audit["source_replay_check"]["performed"] else "- 原始 random.Random kernel replay：本次新產生的 baseline 不套用 frozen-source replay check。",
         "- K>1,000 使用 vectorized Bernoulli-equivalent implementation；它保留相同 marginal residual pools、同一 joint pass event 與同一 p_safe estimand，但不宣稱與舊 RNG stream byte-for-byte 相同。",
         "- 由於 common bridge 先排除了 observed-count 不完整的 Original M6 candidates，Stage-II 在這批資料沒有足夠變異；這個收斂測試不能單獨證明 decision-gate discrimination。",
         "- If the AUROC/AUPRC gap approaches zero as K increases, the finite-sample difference is better explained by Monte Carlo variance than by an expected-value advantage on the same safety event.",

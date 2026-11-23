@@ -95,7 +95,7 @@ def aggregate(per_seed: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return result
 
 
-def save_curve(summary: dict[str, Any]) -> None:
+def save_curve(summary: dict[str, Any], output_dir: Path) -> None:
     aggregate_rows = summary["aggregate_across_seeds"]
     k = np.asarray([row["sample_count"] for row in aggregate_rows], dtype=float)
     two = summary["two_stage_metrics_fixed"]
@@ -153,8 +153,8 @@ def save_curve(summary: dict[str, Any]) -> None:
         fontsize=17,
         fontweight="bold",
     )
-    fig.savefig(OUT / "route_a_k_sensitivity_curve.png", dpi=220, bbox_inches="tight")
-    fig.savefig(OUT / "route_a_k_two_line_comparison.png", dpi=220, bbox_inches="tight")
+    fig.savefig(output_dir / "route_a_k_sensitivity_curve.png", dpi=220, bbox_inches="tight")
+    fig.savefig(output_dir / "route_a_k_two_line_comparison.png", dpi=220, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -222,9 +222,15 @@ def render_report(summary: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main() -> dict[str, Any]:
-    OUT.mkdir(parents=True, exist_ok=True)
-    rows, context = conv.load_common_rows()
+def main(
+    *,
+    li_root: Path = conv.LI_ROOT,
+    common_csv: Path = conv.COMMON_CSV,
+    output_dir: Path = OUT,
+    write_legacy_report: bool = True,
+) -> dict[str, Any]:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    rows, context = conv.load_common_rows(li_root, common_csv)
     labels = [int(row["unsafe_truth"]) for row in rows]
     two_scores = [float(row["two_stage_unsafe_score"]) for row in rows]
     two_metrics = conv.metric_summary(labels, two_scores)
@@ -269,10 +275,10 @@ def main() -> dict[str, Any]:
         "interpretation_scope": "finite-Monte-Carlo estimator efficiency; not universal decoupling superiority",
     }
 
-    (OUT / "c4_v8_route_a_low_k_summary.json").write_text(
+    (output_dir / "c4_v8_route_a_low_k_summary.json").write_text(
         json.dumps(json_safe(summary), ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    with (OUT / "c4_v8_route_a_low_k_results.csv").open("w", encoding="utf-8", newline="") as handle:
+    with (output_dir / "c4_v8_route_a_low_k_results.csv").open("w", encoding="utf-8", newline="") as handle:
         fieldnames = [
             "root_seed", "sample_count",
             *[f"baseline_{metric}" for metric in METRICS],
@@ -291,11 +297,11 @@ def main() -> dict[str, Any]:
                     **{f"delta_{metric}": row["delta_two_stage_minus_baseline"][metric] for metric in METRICS},
                 }
             )
-    save_curve(summary)
-    report = render_report(summary)
-    (OUT / "c4_v8_route_a_low_k_report.md").write_text(report, encoding="utf-8")
-    (ROOT / "C4_v8_RouteA_低K敏感度與曲線分析.md").write_text(report, encoding="utf-8")
-    print(json.dumps({"status": "SUCCEEDED", "case_count": len(rows), "output": str(OUT)}, ensure_ascii=False))
+    save_curve(summary, output_dir)
+    if write_legacy_report:
+        report = render_report(summary)
+        (output_dir / "c4_v8_route_a_low_k_report.md").write_text(report, encoding="utf-8")
+    print(json.dumps({"status": "SUCCEEDED", "case_count": len(rows), "output": str(output_dir)}, ensure_ascii=False))
     return summary
 
 

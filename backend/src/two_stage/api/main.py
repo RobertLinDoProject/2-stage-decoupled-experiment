@@ -9,6 +9,7 @@ from two_stage.api.routers import (
     health,
     integrated,
     li_baseline,
+    paper_results,
     preflight,
     stage1,
     stage2,
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
     app.include_router(stage1.router, prefix="/api/v1", tags=["stage1-perception-benchmark"])
     app.include_router(stage2.router, prefix="/api/v1", tags=["stage2-topology-ideal"])
     app.include_router(integrated.router, prefix="/api/v1", tags=["integrated-results"])
+    app.include_router(paper_results.router, prefix="/api/v1", tags=["paper-results"])
     return app
 
 
