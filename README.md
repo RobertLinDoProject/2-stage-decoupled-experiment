@@ -42,13 +42,31 @@ Smoke mode 是小規模流程檢查，不代表完整論文規模估計。完整
 
 ### 啟動互動式前端
 
+以下步驟會啟動 API 與前端，並由首頁按鈕啟動完整論文流程。請在 Windows PowerShell 的 repository 根目錄操作。
+
+1. 複製環境設定範本，並啟動服務：
+
 ```powershell
 Copy-Item .env.example .env
 docker compose up -d --build
 Invoke-RestMethod http://localhost:18000/api/v1/health
 ```
 
-前端預設網址為 `http://localhost:5273/`。實驗完成後可前往 `http://localhost:5273/paper-results` 查看表格與圖表。正式執行前的檢查與工作請求格式，請參閱[正式執行指南](experiments/official/README.md)；離線分析步驟請參閱[基線比較指南](experiments/paper_reproduction/baseline_comparison/README.md)及[分階段故障分析指南](experiments/paper_reproduction/fault_attribution/stagewise_failure_analysis/README.md)。
+2. 在同一台電腦啟動 Ollama，並下載完整論文流程所需模型：
+
+```powershell
+ollama pull mistral:7b-instruct-v0.3-q4_K_M
+```
+
+3. 用瀏覽器開啟 `http://localhost:5273/`，在首頁「完整論文實驗與 Paper Results」區塊按「執行完整論文實驗」。這個按鈕會使用正式登錄的完整設定；不必另外在終端機啟動實驗。請保持 Docker 服務與 Ollama 執行中。啟動時系統會先確認 Ollama 可連線且指定模型已安裝，若檢查失敗，首頁會顯示錯誤原因。
+
+4. 直接在該區塊查看進度。頁面會每數秒更新目前分析階段、整體完成階段數與百分比；進入端到端主實驗時也會顯示 M0–M9 子階段與主實驗訊息。已完成階段會列在進度下方。重新整理頁面後仍會重新連回進行中的流程；執行中按鈕會停用，避免重複啟動。
+
+5. 流程完成後，按「開啟本次 Paper Results」，或直接開啟 `http://localhost:5273/paper-results` 查看表格與圖表。輸出資料保存在 `storage/paper_runs/<run-directory>/`。若流程失敗，首頁會顯示錯誤；Paper Results 的執行紀錄會保留該次狀態、已完成階段及錯誤原因。
+
+首頁下方的「只執行選取條件的 End-to-End Run」是另一種用途：它只執行目前自訂的主實驗條件，不會接續產生完整論文流程所需的基線比較、故障分析與 Paper Results。已完成的自訂 End-to-End 執行不能轉成完整流程；請從「執行完整論文實驗」重新啟動一個完整 run。完整設定、命令列替代方式與續跑說明請見[論文實驗重現指南](experiments/paper_reproduction/README.md)。
+
+正式執行前的檢查與工作請求格式，請參閱[正式執行指南](experiments/official/README.md)；離線分析步驟請參閱[基線比較指南](experiments/paper_reproduction/baseline_comparison/README.md)及[分階段故障分析指南](experiments/paper_reproduction/fault_attribution/stagewise_failure_analysis/README.md)。
 
 ### 資料與結果
 
@@ -94,13 +112,31 @@ Smoke mode checks the workflow at reduced scale; it does not produce paper-scale
 
 ### Launch the interactive frontend
 
+The following steps start the API and frontend, then launch the complete paper workflow from the home page. Run them in Windows PowerShell from the repository root.
+
+1. Create the local environment file and start the services:
+
 ```powershell
 Copy-Item .env.example .env
 docker compose up -d --build
 Invoke-RestMethod http://localhost:18000/api/v1/health
 ```
 
-The frontend is available at `http://localhost:5273/` by default. After an experiment finishes, view its tables and figures at `http://localhost:5273/paper-results`. See the [formal execution guide](experiments/official/README.md) for preflight checks and job requests, and the [baseline comparison guide](experiments/paper_reproduction/baseline_comparison/README.md) and [stagewise failure-analysis guide](experiments/paper_reproduction/fault_attribution/stagewise_failure_analysis/README.md) for offline analysis steps.
+2. Start Ollama on the same computer and download the model required by the full workflow:
+
+```powershell
+ollama pull mistral:7b-instruct-v0.3-q4_K_M
+```
+
+3. Open `http://localhost:5273/` in a browser. In the **Full Paper Experiment and Paper Results** panel, click **Run Full Paper Experiment**. This button uses the registered full configuration; no separate terminal command is needed to start the experiment. Keep Docker services and Ollama running. Before starting, the API checks that Ollama is reachable and that the required model is installed. The page displays an error if either check fails.
+
+4. Follow progress in the same panel. It refreshes every few seconds and shows the current analysis stage, completed stage count and percentage. During the end-to-end experiment it also shows the M0–M9 substage and current experiment message. Completed stages appear below the progress bar. Refreshing the browser reconnects to the active run; the start button is disabled while a run is active to prevent duplicate launches.
+
+5. When complete, click **Open This Paper Results**, or visit `http://localhost:5273/paper-results` to view tables and figures. Outputs are stored in `storage/paper_runs/<run-directory>/`. If a run fails, the home page displays the error, and its status, completed stages, and error remain in the Paper Results run history.
+
+The separate **Run Selected End-to-End Conditions Only** button runs only the custom main-experiment conditions selected on the page. It does not generate the baseline comparisons, fault analyses, and exports required for the complete paper results. A completed custom end-to-end run cannot be converted into the complete workflow; start a new run with **Run Full Paper Experiment**. For the full configuration, command-line alternative, and resume instructions, see the [paper experiment reproduction guide](experiments/paper_reproduction/README.md).
+
+See the [formal execution guide](experiments/official/README.md) for preflight checks and job requests, and the [baseline comparison guide](experiments/paper_reproduction/baseline_comparison/README.md) and [stagewise failure-analysis guide](experiments/paper_reproduction/fault_attribution/stagewise_failure_analysis/README.md) for offline analysis steps.
 
 ### Data and results
 

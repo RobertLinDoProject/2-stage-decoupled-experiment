@@ -77,14 +77,22 @@ def output_lock(output: Path) -> Iterator[None]:
         yield
 
 
-def run_paper(output: Path, *, mode: str, resume: bool, endpoint: str) -> None:
+def run_paper(
+    output: Path,
+    *,
+    mode: str,
+    resume: bool,
+    endpoint: str,
+    run_id: str | None = None,
+    prepared: bool = False,
+) -> None:
     if not resume:
-        output.mkdir(parents=True, exist_ok=False)
+        output.mkdir(parents=True, exist_ok=prepared)
     with output_lock(output):
-        _execute(output, mode=mode, resume=resume, endpoint=endpoint)
+        _execute(output, mode=mode, resume=resume, endpoint=endpoint, run_id=run_id)
 
 
-def _execute(output: Path, *, mode: str, resume: bool, endpoint: str) -> None:
+def _execute(output: Path, *, mode: str, resume: bool, endpoint: str, run_id: str | None = None) -> None:
     state_path = output / "experiment_manifest.json"
     use_gai = mode != "smoke"
     full_size = mode == "paper"
@@ -160,11 +168,12 @@ def _execute(output: Path, *, mode: str, resume: bool, endpoint: str) -> None:
         state = {
             "schema": STATE_SCHEMA,
             "experiment": experiment,
-            "run_id": f"paper-{secrets.token_hex(10)}",
+            "run_id": run_id or f"paper-{secrets.token_hex(10)}",
             "completed_stages": [],
         }
 
     def checkpoint() -> None:
+        state["updated_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         write_json(state_path, state)
 
     def stage(name: str, action: Callable[[], object]) -> None:
@@ -323,6 +332,8 @@ def main() -> None:
                         help="use the full protocol, a small offline run, or a small live Ollama run")
     parser.add_argument("--output", type=Path, help="new output directory, or an existing directory with --resume")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--run-id", help=argparse.SUPPRESS)
+    parser.add_argument("--prepared", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--ollama-url",
                         default=os.getenv("PAPER_OLLAMA_URL", "http://127.0.0.1:11434/api/chat"))
     args = parser.parse_args()
@@ -331,7 +342,14 @@ def main() -> None:
     output = args.output or ROOT / "storage" / "paper_runs" / (
         f'{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{secrets.token_hex(4)}'
     )
-    run_paper(output.resolve(), mode=args.mode, resume=args.resume, endpoint=args.ollama_url)
+    run_paper(
+        output.resolve(),
+        mode=args.mode,
+        resume=args.resume,
+        endpoint=args.ollama_url,
+        run_id=args.run_id,
+        prepared=args.prepared,
+    )
 
 
 if __name__ == "__main__":

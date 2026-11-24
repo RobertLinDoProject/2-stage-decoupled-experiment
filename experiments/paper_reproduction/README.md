@@ -2,6 +2,32 @@
 
 This directory follows the study's research questions and experiment sequence. Readers can locate implementations by scientific purpose, from end-to-end evaluation through safety comparison and failure analysis.
 
+## Run from the frontend
+
+The frontend can start the complete registered paper workflow and show its progress. From Windows PowerShell in the repository root:
+
+1. Create `.env` from `.env.example` and start the API and frontend:
+
+   ```powershell
+   Copy-Item .env.example .env
+   docker compose up -d --build
+   Invoke-RestMethod http://localhost:18000/api/v1/health
+   ```
+
+2. Start Ollama on the same computer and install the required model:
+
+   ```powershell
+   ollama pull mistral:7b-instruct-v0.3-q4_K_M
+   ```
+
+3. Open `http://localhost:5273/` and click **Run Full Paper Experiment** in the **Full Paper Experiment and Paper Results** panel. The API verifies Ollama connectivity and model availability before queuing the run. Keep Docker and Ollama running while it executes.
+
+4. Monitor the panel on the home page. It updates the current workflow stage, completed-stage count and percentage. During the end-to-end stage it also displays the current M0–M9 substage. Refreshing the page reconnects to the active run. The start button remains disabled until that run finishes.
+
+5. On completion, click **Open This Paper Results**, or open `http://localhost:5273/paper-results`. Generated outputs are under `storage/paper_runs/<run-directory>/`. Failed runs show an error on the home page and remain in the Paper Results run history with completed stages and the failure reason.
+
+Use **Run Selected End-to-End Conditions Only** for a custom end-to-end run. It does not run the full analysis/export workflow and therefore does not create a complete set of Paper Results. Start with **Run Full Paper Experiment** when you need the end-to-end results together with baseline comparison, fault analyses, statistical results, tables, and figures. The full registered configuration uses 300 trials per condition and both decision interfaces; expect a long run and substantial disk use.
+
 ## Run the paper experiments
 
 Install Docker with Compose and run a local Ollama server with the Mistral model

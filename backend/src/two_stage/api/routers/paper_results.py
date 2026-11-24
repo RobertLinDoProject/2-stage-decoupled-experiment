@@ -2,15 +2,18 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
 from datetime import datetime, timezone
 from itertools import islice
 from pathlib import Path
 from typing import Any
+from urllib.request import urlopen
 
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
+from two_stage.application.services.run_execution import run_execution_manager
 from two_stage.settings import get_settings
 
 router = APIRouter(prefix="/paper-results")
@@ -156,10 +159,36 @@ FIGURES = [
     },
 ]
 RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+PAPER_MODEL = "mistral:7b-instruct-v0.3-q4_K_M"
 
 
 def _paper_runs_root() -> Path:
     return (Path(get_settings().local_artifact_root).expanduser().resolve() / "paper_runs").resolve()
+
+
+def _paper_ollama_preflight() -> str:
+    endpoint = os.getenv("PAPER_OLLAMA_URL", "http://host.docker.internal:11434/api/chat").rstrip("/")
+    if endpoint.endswith("/api/chat"):
+        base_url = endpoint[:-len("/api/chat")]
+    else:
+        base_url = endpoint.rsplit("/", 1)[0]
+    try:
+        with urlopen(f"{base_url}/api/version", timeout=5) as response:
+            version = json.loads(response.read().decode("utf-8"))
+        with urlopen(f"{base_url}/api/tags", timeout=5) as response:
+            tags = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Paper reproduction needs a reachable Ollama server: {exc}",
+        ) from exc
+    available_models = [str(item.get("name", "")) for item in tags.get("models", []) if isinstance(item, dict)]
+    if PAPER_MODEL not in available_models:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Required Ollama model is missing: {PAPER_MODEL}. Available models: {', '.join(available_models) or 'none'}",
+        )
+    return str(version.get("version", "unknown"))
 
 
 def _run_directory(run_directory: str) -> Path:
@@ -239,14 +268,33 @@ def _run_summary(directory: Path) -> dict[str, Any]:
     completed_stages = manifest.get("completed_stages", [])
     mode = experiment.get("mode", "unknown")
     created_at = datetime.fromtimestamp(directory.stat().st_mtime, tz=timezone.utc).isoformat()
+    stage_count = 10 + (1 if mode == "paper" else 0) + (2 if mode in {"paper", "smoke-live"} else 0)
+    progress_path = directory / "artifacts" / "published" / "runs" / str(manifest.get("run_id", "")) / "run_progress.json"
+    experiment_progress: dict[str, Any] | None = None
+    if progress_path.is_file():
+        try:
+            candidate = json.loads(progress_path.read_text(encoding="utf-8"))
+            if isinstance(candidate, dict):
+                experiment_progress = {
+                    "status": candidate.get("status"),
+                    "stage_id": candidate.get("stage_id"),
+                    "message": candidate.get("message"),
+                }
+        except (OSError, json.JSONDecodeError):
+            experiment_progress = None
+    completed_count = len(completed_stages) if isinstance(completed_stages, list) else 0
     return {
         "directory_id": directory.name,
         "run_id": manifest.get("run_id"),
         "mode": mode,
         "status": manifest.get("status", "incomplete"),
+        "current_stage": manifest.get("current_stage"),
+        "error": manifest.get("error"),
         "created_at": created_at,
         "completed_stages": completed_stages if isinstance(completed_stages, list) else [],
-        "stage_count": 10 + (1 if mode == "paper" else 0) + (2 if mode in {"paper", "smoke-live"} else 0),
+        "stage_count": stage_count,
+        "progress_percent": round(100 * completed_count / stage_count) if stage_count else 0,
+        "experiment_progress": experiment_progress,
         "configuration": {
             "root_seed": request.get("root_seed"),
             "trial_count_per_condition": request.get("trial_count_per_condition"),
@@ -260,6 +308,15 @@ def _run_summary(directory: Path) -> dict[str, Any]:
         "tables": _table_catalog(directory),
         "figures": _figure_catalog(directory),
     }
+
+
+@router.post("/runs", status_code=202)
+def start_paper_reproduction() -> JSONResponse:
+    """Start the complete registered paper workflow as an API-visible background run."""
+    ollama_version = _paper_ollama_preflight()
+    submitted = run_execution_manager.submit_paper_reproduction(get_settings())
+    submitted["ollama_version"] = ollama_version
+    return JSONResponse(status_code=202, content=submitted)
 
 
 @router.get("/runs")

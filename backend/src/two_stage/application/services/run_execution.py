@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+import json
+import os
+import secrets
+import subprocess
+import sys
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from two_stage.application.use_cases.decoupled_2_stage_experiment import (
@@ -23,11 +29,7 @@ class RunJob:
 
 
 class RunExecutionManager:
-    """Serial background executor for long local-model experiment runs.
-
-    The experiment use case remains the single orchestration path. This class
-    only owns HTTP lifetime, cooperative cancellation and run-id handoff.
-    """
+    """Serial background executor for long experiment and paper-reproduction runs."""
 
     def __init__(self) -> None:
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="decoupled-run")
@@ -36,6 +38,7 @@ class RunExecutionManager:
         self._fault_attribution_jobs: dict[str, RunJob] = {}
         self._formal_jobs: dict[tuple[str, str], Future[Any]] = {}
         self._li_baseline_jobs: dict[str, RunJob] = {}
+        self._paper_reproduction_jobs: dict[str, RunJob] = {}
         self._lock = threading.Lock()
 
 
@@ -53,6 +56,98 @@ class RunExecutionManager:
         with self._lock:
             self._li_baseline_jobs[job_id] = RunJob(run_id, event, future)
         return created
+
+    def submit_paper_reproduction(self, settings: Settings) -> dict[str, Any]:
+        """Queue the complete registered paper workflow and persist its progress manifest."""
+        output_root = Path(settings.local_artifact_root).expanduser().resolve() / "paper_runs"
+        directory_id = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{secrets.token_hex(4)}"
+        output = output_root / directory_id
+        output.mkdir(parents=True, exist_ok=False)
+        paper_run_id = f"paper-{secrets.token_hex(10)}"
+        manifest = {
+            "schema": 2,
+            "run_id": paper_run_id,
+            "status": "queued",
+            "current_stage": "queued",
+            "completed_stages": [],
+            "experiment": {"mode": "paper", "end_to_end_request": {}},
+            "updated_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        }
+        self._write_paper_manifest(output / "experiment_manifest.json", manifest)
+        endpoint = os.getenv("PAPER_OLLAMA_URL", "http://host.docker.internal:11434/api/chat")
+        cancel_event = threading.Event()
+        future = self._executor.submit(
+            self._execute_paper_reproduction,
+            output,
+            paper_run_id,
+            endpoint,
+        )
+        with self._lock:
+            self._paper_reproduction_jobs[directory_id] = RunJob(
+                run_id=paper_run_id,
+                cancel_event=cancel_event,
+                future=future,
+            )
+        return {
+            "directory_id": directory_id,
+            "run_id": paper_run_id,
+            "status": "queued",
+            "message": "完整論文實驗已排入背景執行。",
+        }
+
+    @staticmethod
+    def _write_paper_manifest(path: Path, payload: dict[str, Any]) -> None:
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        temporary.replace(path)
+
+    @classmethod
+    def _execute_paper_reproduction(cls, output: Path, paper_run_id: str, endpoint: str) -> None:
+        manifest_path = output / "experiment_manifest.json"
+        try:
+            project_root = Path(os.getenv("PAPER_REPRODUCTION_ROOT", "/repo")).expanduser().resolve()
+            runner_path = project_root / "experiments" / "paper_reproduction" / "run.py"
+            if not runner_path.is_file():
+                raise FileNotFoundError(f"Paper reproduction runner is unavailable: {runner_path}")
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(runner_path),
+                    "--mode",
+                    "paper",
+                    "--output",
+                    str(output),
+                    "--ollama-url",
+                    endpoint,
+                    "--run-id",
+                    paper_run_id,
+                    "--prepared",
+                ],
+                cwd=project_root,
+                check=True,
+            )
+        except Exception as exc:
+            try:
+                state = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                state = {
+                    "schema": 2,
+                    "run_id": paper_run_id,
+                    "experiment": {"mode": "paper", "end_to_end_request": {}},
+                    "completed_stages": [],
+                }
+            state.update(
+                status="failed",
+                current_stage=state.get("current_stage") or "setup",
+                updated_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            )
+            state.setdefault("error", str(exc) or type(exc).__name__)
+            cls._write_paper_manifest(manifest_path, state)
+
+    def paper_reproduction_active(self, directory_id: str) -> bool:
+        with self._lock:
+            job = self._paper_reproduction_jobs.get(directory_id)
+        return job is not None and not job.future.done()
 
     def reconcile_stale_li_baseline(self, settings: Settings, run_id: str, job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         if payload.get("status") not in {"QUEUED", "RUNNING", "FINALIZING", "CANCEL_REQUESTED"}:

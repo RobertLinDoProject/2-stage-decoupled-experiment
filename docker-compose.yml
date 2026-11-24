@@ -3,6 +3,8 @@ services:
     restart: unless-stopped
     build:
       context: ./backend
+      args:
+        INSTALL_EXTRAS: paper
     environment:
       LOCAL_ARTIFACT_ROOT: /app/storage
       CURRENT_PROJECT_DATA_ROOT: /data/current-project
@@ -31,11 +33,20 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_API_ENDPOINT: ${OPENAI_API_ENDPOINT:-https://api.openai.com/v1/responses}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5-nano-2025-08-07}
+      PAPER_OLLAMA_URL: ${PAPER_OLLAMA_URL:-http://host.docker.internal:11434/api/chat}
+      PAPER_REPRODUCTION_ROOT: /repo
+      MPLCONFIGDIR: /tmp/matplotlib
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:5273,http://127.0.0.1:5273}
     volumes:
       - ./storage:/app/storage
       - ./configs:/app/configs:ro
       - ./data:/data/current-project:ro
+      - ./configs:/repo/configs:ro
+      - ./data:/repo/data:ro
+      - ./experiments:/repo/experiments:ro
+      - ./scripts:/repo/scripts:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${API_HOST_PORT:-18000}:8000"
     healthcheck:

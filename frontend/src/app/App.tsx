@@ -36,6 +36,7 @@ import {
   Typography
 } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
+import PaperReproductionPanel from "./PaperReproductionPanel";
 
 type Topology = { id: string; name: string };
 type Model = { model_id: string; model_name: string; paradigm: string };
@@ -1739,9 +1740,11 @@ export function App() {
                   }}
                 />
               </Box>
-              <Stack className="run-action-row" direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                <Button variant="contained" size="large" startIcon={<PlayArrowIcon />} onClick={submitRun} disabled={loading}>
-                  {tr("執行實驗") + " "}</Button>
+              <Stack spacing={1.5}>
+                <PaperReproductionPanel />
+                <Stack className="run-action-row" direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                <Button variant="outlined" size="large" startIcon={<PlayArrowIcon />} onClick={submitRun} disabled={loading}>
+                  {tr("只執行選取條件的 End-to-End Run") + " "}</Button>
                 <Button variant="outlined" size="large" startIcon={<RefreshIcon />} onClick={loadMetadata} disabled={loading}>
                   {tr("重新整理") + " "}</Button>
                 <Button
@@ -1756,6 +1759,7 @@ export function App() {
                   {tr("開啟故障歸因實驗") + " "}</Button>
                 {runProgress && isActiveRunStatus(runProgress.status) && <Button variant="outlined" color="warning" size="large" startIcon={<StopCircleIcon />} onClick={() => void cancelActiveRun()} disabled={runProgress.status === "CANCEL_REQUESTED"}>
                   {tr("取消背景 Run") + " "}</Button>}
+                </Stack>
               </Stack>
               <Typography variant="caption" color="text.secondary">
                 {tr("故障歸因會在獨立路徑執行與呈現；需先選取完整成功的歷史 Run。原主實驗結果保留。") + " "}</Typography>

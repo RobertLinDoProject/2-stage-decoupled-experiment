@@ -4,7 +4,7 @@ import DownloadIcon from "@mui/icons-material/Download";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import ScienceIcon from "@mui/icons-material/Science";
 import {
-  Alert, Box, Button, Chip, CircularProgress, Container, FormControl, InputLabel,
+  Alert, Box, Button, Chip, CircularProgress, Container, FormControl, InputLabel, LinearProgress,
   MenuItem, Paper, Select, Stack, Tab, Table, TableBody, TableCell, TableContainer,
   TableHead, TablePagination, TableRow, Tabs, ToggleButton, ToggleButtonGroup, Typography
 } from "@mui/material";
@@ -15,6 +15,10 @@ type RunListItem = {
   run_id?: string;
   mode: string;
   status: string;
+  current_stage?: string | null;
+  error?: string | null;
+  progress_percent?: number;
+  experiment_progress?: { status?: string; stage_id?: string; message?: string } | null;
   created_at: string;
   completed_stages: string[];
   stage_count: number;
@@ -48,6 +52,23 @@ type TablePage = {
 };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:18000/api/v1").replace(/\/$/, "");
+const REQUESTED_RUN_ID = new URLSearchParams(window.location.search).get("run") ?? "";
+const PAPER_STAGE_LABELS: Record<string, string> = {
+  queued: "等待背景工作",
+  end_to_end: "端到端主實驗",
+  monte_carlo_baseline: "Monte Carlo 基線",
+  fault_attribution: "故障來源歸因",
+  common_decision_evaluation: "共同決策樣本整理",
+  safety_comparison: "安全驗證比較",
+  monte_carlo_convergence: "Monte Carlo 收斂分析",
+  threshold_sensitivity: "安全門檻敏感度",
+  sampling_budget: "抽樣預算分析",
+  calibration_and_runtime: "校準與執行時間分析",
+  stagewise_failure_effects: "分階段故障效應",
+  mistral_single_step: "Mistral 單步重複性分析",
+  mistral_full_episodes: "Mistral 完整疏散重複性分析",
+  export: "論文表格與圖表匯出"
+};
 const TABLE_LABELS: Record<string, string> = {
   table_01: "I · 研究場域", table_02: "II · 節點容量", table_03: "III · 路徑成本",
   table_04: "IV · 端到端結果", table_05: "V · 決策介面", table_06: "VI · 基線比較",
@@ -178,7 +199,7 @@ export default function PaperResultsPage() {
     try {
       const items = await api<RunListItem[]>("/paper-results/runs");
       setRuns(items);
-      setSelectedRunId((current) => current || items[0]?.directory_id || "");
+      setSelectedRunId((current) => current || REQUESTED_RUN_ID || items[0]?.directory_id || "");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "無法載入論文實驗清單");
     } finally {
@@ -187,6 +208,12 @@ export default function PaperResultsPage() {
   }, []);
 
   useEffect(() => { void refreshRuns(); }, [refreshRuns]);
+
+  useEffect(() => {
+    if (!runs.some((item) => ["queued", "running"].includes(item.status))) return;
+    const timer = window.setInterval(() => { void refreshRuns(); }, 2500);
+    return () => window.clearInterval(timer);
+  }, [refreshRuns, runs]);
 
   useEffect(() => {
     if (!selectedRunId) {
@@ -213,6 +240,19 @@ export default function PaperResultsPage() {
       .finally(() => { if (active) setLoadingRun(false); });
     return () => { active = false; };
   }, [selectedRunId]);
+
+  const selectedRunIsActive = Boolean(run && ["queued", "running"].includes(run.status));
+  useEffect(() => {
+    if (!selectedRunId || !selectedRunIsActive) return;
+    const timer = window.setInterval(() => {
+      void api<PaperRun>(`/paper-results/runs/${encodeURIComponent(selectedRunId)}`)
+        .then(setRun)
+        .catch((reason: unknown) => {
+          setError(reason instanceof Error ? reason.message : "無法更新 Paper Results 執行進度");
+        });
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [selectedRunId, selectedRunIsActive]);
 
   const activeTable = useMemo(
     () => run?.tables.find((item) => item.id === activeTableId) ?? null,
@@ -314,6 +354,15 @@ export default function PaperResultsPage() {
               {loadingRun && <CircularProgress size={22} />}
               {run && (
                 <>
+                  {["queued", "running"].includes(run.status) && (
+                    <Alert severity="info">
+                      <Typography variant="body2"><strong>{tr("目前階段：")}</strong>{tr(PAPER_STAGE_LABELS[run.current_stage ?? ""] ?? run.current_stage ?? run.status)}{run.experiment_progress?.stage_id ? ` · ${run.experiment_progress.stage_id}` : ""}</Typography>
+                      <LinearProgress variant="determinate" value={run.progress_percent ?? 0} sx={{ mt: 1, mb: 0.75 }} />
+                      <LinearProgress variant="indeterminate" sx={{ mb: 0.75 }} />
+                      <Typography variant="caption">{run.completed_stages.length}/{run.stage_count} {tr("階段完成")}{run.experiment_progress?.message ? ` · ${tr(run.experiment_progress.message)}` : ""}</Typography>
+                    </Alert>
+                  )}
+                  {run.status === "failed" && run.error && <Alert severity="error">{run.error}</Alert>}
                   <Box className="paper-results-summary-grid">
                     <SummaryCard label={tr("執行模式")} value={run.mode.toUpperCase()} detail={tr(run.status === "completed" ? "已完成" : run.status)} />
                     <SummaryCard label={tr("實驗條件")} value={`${configuration?.topology_ids.length ?? 0} × ${configuration?.model_ids.length ?? 0} × ${configuration?.regimes.length ?? 0}`} detail={tr("拓樸 × 感知模型 × 密度情境")} />
